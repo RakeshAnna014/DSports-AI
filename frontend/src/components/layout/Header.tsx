@@ -71,6 +71,7 @@ const Header = () => {
                 <MenuItem onClick={() => goto('/admin/ground-owners')} data-testid="admin-ground-owners">Ground owners</MenuItem>
                 <MenuItem onClick={() => goto('/admin/venues')} data-testid="admin-venues">Venues</MenuItem>
                 <MenuItem onClick={() => goto('/admin/sports')} data-testid="admin-sports">Sports</MenuItem>
+                <MenuItem onClick={() => goto('/admin/catalog-managers')} data-testid="admin-catalog-managers">Catalog managers</MenuItem>
                 <Divider />
                 <MenuItem onClick={() => goto('/inventory-ai')} data-testid="nav-inventory-ai">Inventory AI</MenuItem>
                 <MenuItem onClick={() => goto('/engineering-ai')} data-testid="nav-engineering-ai">Engineering AI</MenuItem>

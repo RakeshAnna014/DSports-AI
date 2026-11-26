@@ -48,6 +48,7 @@ import LiveMatchesPage from '@/features/cricket/public/LiveMatchesPage';
 import AdminGroundOwnersPage from '@/features/admin/AdminGroundOwnersPage';
 import AdminVenuesPage from '@/features/admin/AdminVenuesPage';
 import AdminSportsPage from '@/features/admin/AdminSportsPage';
+import AdminCatalogManagersPage from '@/features/admin/AdminCatalogManagersPage';
 import RefusedMessagesPage from '@/features/admin/RefusedMessagesPage';
 
 const router = createBrowserRouter([
@@ -95,6 +96,7 @@ const router = createBrowserRouter([
       { path: '/admin/ground-owners', element: <AdminGroundOwnersPage /> },
       { path: '/admin/venues', element: <AdminVenuesPage /> },
       { path: '/admin/sports', element: <AdminSportsPage /> },
+      { path: '/admin/catalog-managers', element: <AdminCatalogManagersPage /> },
       { path: '/admin/refused-messages', element: <RefusedMessagesPage /> },
       { path: '/support/:ref?', element: <MyCasesPage /> },
       { path: '/orders', element: <OrdersPage /> },
