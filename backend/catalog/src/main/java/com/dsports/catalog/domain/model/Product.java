@@ -5,6 +5,7 @@ import com.dsports.catalog.domain.event.ProductArchivedEvent;
 import com.dsports.catalog.domain.event.ProductCreatedEvent;
 import com.dsports.catalog.domain.event.ProductImageAddedEvent;
 import com.dsports.catalog.domain.event.ProductImageRemovedEvent;
+import com.dsports.catalog.domain.event.ProductPublishedEvent;
 import com.dsports.catalog.domain.event.ProductUpdatedEvent;
 import com.dsports.shared.domain.kernel.DomainEvent;
 
@@ -63,6 +64,16 @@ public final class Product {
         return product;
     }
 
+    /** A product being prepared by staff: not visible in the shop or to the assistant until {@link #publish()}. */
+    public static Product createDraft(SKU sku, ProductName name, Slug slug, ProductDescription description,
+                                      BrandId brandId, CategoryId categoryId, SportId sportId,
+                                      Weight weight, Dimensions dimensions) {
+        var product = new Product(ProductId.generate(), sku, name, slug, description,
+                brandId, categoryId, sportId, weight, dimensions, Status.DRAFT);
+        product.recordEvent(new ProductCreatedEvent(product.id, product.sku, product.name));
+        return product;
+    }
+
     public static Product reconstitute(ProductId id, SKU sku, ProductName name, Slug slug,
                                         ProductDescription description,
                                         BrandId brandId, CategoryId categoryId, SportId sportId,
@@ -105,6 +116,16 @@ public final class Product {
         this.dimensions = dimensions;
         this.updatedAt = Instant.now();
         recordEvent(new ProductUpdatedEvent(this.id, this.name, this.sku));
+    }
+
+    /** Draft to published. Anything else is refused: an archived product is final, and a published one is already visible. */
+    public void publish() {
+        if (this.status != Status.DRAFT) {
+            throw new IllegalStateException(this.status == Status.ARCHIVED ? "An archived product cannot be published" : "Product is already published");
+        }
+        this.status = Status.ACTIVE;
+        this.updatedAt = Instant.now();
+        recordEvent(new ProductPublishedEvent(this.id));
     }
 
     public void archive() {
