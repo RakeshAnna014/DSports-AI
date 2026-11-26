@@ -54,6 +54,9 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, "/api/v1/matches/*/scorecard", "/api/v1/matches/*/analytics", "/api/v1/players/*/stats").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/public/matches/live").permitAll()
                         .pathMatchers("/api/v1/owner/**").hasRole("GROUND_OWNER")
+                        // Catalog managers: products (any method) and a read-only view of sports, categories and brands for the dropdowns. Creating or archiving a sport, category or brand, and everything else under /api/admin, stays ADMIN only.
+                        .pathMatchers("/api/admin/catalog/products", "/api/admin/catalog/products/**").hasAnyRole("ADMIN", "CATALOG_MANAGER")
+                        .pathMatchers(HttpMethod.GET, "/api/admin/catalog/sports", "/api/admin/catalog/categories", "/api/admin/catalog/brands").hasAnyRole("ADMIN", "CATALOG_MANAGER")
                         .pathMatchers("/api/admin/**", "/api/v1/admin/**").hasRole("ADMIN")
                         .pathMatchers("/api/v1/support/staff/**").hasAnyRole("SUPPORT_EXECUTIVE", "ADMIN")
                         .anyExchange().authenticated()

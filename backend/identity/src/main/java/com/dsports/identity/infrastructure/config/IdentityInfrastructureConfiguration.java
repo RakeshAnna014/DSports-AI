@@ -75,6 +75,13 @@ public class IdentityInfrastructureConfiguration {
     }
 
     @Bean
+    public com.dsports.identity.application.usecase.ManageCatalogManagersUseCase manageCatalogManagersUseCase(
+            com.dsports.identity.application.port.RoleAdminRepository roleAdminRepository,
+            com.dsports.shared.application.TransactionRunner transactionRunner, java.time.Clock clock) {
+        return new com.dsports.identity.application.usecase.ManageCatalogManagersUseCase(roleAdminRepository, transactionRunner, clock);
+    }
+
+    @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoderAdapter();
     }

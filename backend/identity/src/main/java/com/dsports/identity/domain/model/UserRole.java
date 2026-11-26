@@ -23,6 +23,8 @@ public enum UserRole {
     GROUND_OWNER(2),
     WAREHOUSE_MANAGER(3),
     INVENTORY_MANAGER(4),
+    // Staff who manage products (create, edit, photos, publish, archive) through the catalog routes and nothing else. Granted from the admin screen and audited; ADMIN can do everything this role can.
+    CATALOG_MANAGER(4),
     // Product & Supplier Intelligence (AI service, Phase 5). The Java backend only stores and issues these names; the AI service enforces what they allow
     // (buyers read and prepare; a category manager or ADMIN approves). They carry no commerce-API privileges here.
     PROCUREMENT_BUYER(4),

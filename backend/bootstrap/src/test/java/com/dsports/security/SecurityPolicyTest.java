@@ -53,7 +53,7 @@ class SecurityPolicyTest {
     @RestController
     static class Probe {
         @GetMapping({"/api/auth/login", "/actuator/health", "/actuator/health/liveness", "/actuator/metrics", "/actuator/info", "/actuator/env", "/api/catalog/products",
-                "/api/inventory/x", "/api/prices/x", "/api/v1/orders", "/api/admin/anything", "/api/v1/admin/sales/lines", "/api/v1/support/staff/cases", "/api/v1/cart", "/api-docs/openapi", "/api/v1/venues", "/api/v1/venues/x/courts/y/slots", "/api/v1/owner/venues", "/api/v1/owner/bookings", "/api/v1/admin/venues", "/api/v1/admin/ground-owners", "/api/v1/admin/ground-owners/audit", "/api/v1/players", "/api/v1/teams", "/api/v1/matches", "/api/v1/matches/x", "/api/v1/matches/x/scorecard", "/api/v1/matches/x/analytics", "/api/v1/players/x/stats", "/api/v1/matches/x/scoring/shots", "/api/v1/players/x/y/stats", "/api/v1/players/stats", "/api/v1/admin/cricket/stats/rebuild", "/api/v1/public/matches/live", "/api/v1/matches/x/scoring", "/api/v1/matches/x/scoring/engine-state", "/api/v1/admin/matches/x/scoring/unlock", "/api/v1/me/bookings",
+                "/api/inventory/x", "/api/prices/x", "/api/v1/orders", "/api/admin/anything", "/api/admin/catalog/products", "/api/admin/catalog/products/x/images", "/api/admin/catalog/products/x/attributes", "/api/admin/catalog/sports", "/api/admin/catalog/categories", "/api/admin/catalog/brands", "/api/admin/prices", "/api/admin/inventory", "/api/v1/admin/catalog-managers", "/api/v1/admin/orders", "/api/v1/admin/returns", "/api/v1/admin/sales/lines", "/api/v1/support/staff/cases", "/api/v1/cart", "/api-docs/openapi", "/api/v1/venues", "/api/v1/venues/x/courts/y/slots", "/api/v1/owner/venues", "/api/v1/owner/bookings", "/api/v1/admin/venues", "/api/v1/admin/ground-owners", "/api/v1/admin/ground-owners/audit", "/api/v1/players", "/api/v1/teams", "/api/v1/matches", "/api/v1/matches/x", "/api/v1/matches/x/scorecard", "/api/v1/matches/x/analytics", "/api/v1/players/x/stats", "/api/v1/matches/x/scoring/shots", "/api/v1/players/x/y/stats", "/api/v1/players/stats", "/api/v1/admin/cricket/stats/rebuild", "/api/v1/public/matches/live", "/api/v1/matches/x/scoring", "/api/v1/matches/x/scoring/engine-state", "/api/v1/admin/matches/x/scoring/unlock", "/api/v1/me/bookings",
                 "/some/unknown/route"})
         String ok() {
             return "ok";
@@ -129,6 +129,13 @@ class SecurityPolicyTest {
             "/api/v1/admin/ground-owners,anonymous,401", "/api/v1/admin/ground-owners,customer,403", "/api/v1/admin/ground-owners,owner,403", "/api/v1/admin/ground-owners,support,403", "/api/v1/admin/ground-owners,admin,200",
             "/api/v1/admin/ground-owners/audit,customer,403", "/api/v1/admin/ground-owners/audit,owner,403", "/api/v1/admin/ground-owners/audit,admin,200",
             "/api/v1/owner/bookings,anonymous,401", "/api/v1/owner/bookings,customer,403", "/api/v1/owner/bookings,admin,403", "/api/v1/owner/bookings,owner,200",
+            // catalog managers: products, plus a read-only view of sports, categories and brands; nothing else under /api/admin, and no way to hand out roles
+            "/api/admin/catalog/products,anonymous,401", "/api/admin/catalog/products,customer,403", "/api/admin/catalog/products,support,403", "/api/admin/catalog/products,catalog,200", "/api/admin/catalog/products,admin,200",
+            "/api/admin/catalog/products/x/images,customer,403", "/api/admin/catalog/products/x/images,catalog,200", "/api/admin/catalog/products/x/attributes,catalog,200", "/api/admin/catalog/products/x/attributes,customer,403",
+            "/api/admin/catalog/sports,customer,403", "/api/admin/catalog/sports,catalog,200", "/api/admin/catalog/categories,catalog,200", "/api/admin/catalog/brands,catalog,200", "/api/admin/catalog/brands,admin,200",
+            "/api/admin/prices,catalog,403", "/api/admin/inventory,catalog,403", "/api/admin/anything,catalog,403", "/api/v1/admin/orders,catalog,403", "/api/v1/admin/returns,catalog,403", "/api/v1/admin/sales/lines,catalog,403",
+            "/api/v1/admin/ground-owners,catalog,403", "/api/v1/admin/catalog-managers,catalog,403", "/api/v1/admin/catalog-managers,owner,403", "/api/v1/admin/catalog-managers,customer,403", "/api/v1/admin/catalog-managers,anonymous,401", "/api/v1/admin/catalog-managers,admin,200",
+            "/actuator/metrics,catalog,403", "/api/v1/owner/venues,catalog,403",
             // staff and admin areas
             "/api/admin/anything,anonymous,401", "/api/admin/anything,customer,403", "/api/admin/anything,support,403", "/api/admin/anything,admin,200",
             "/api/v1/admin/sales/lines,anonymous,401", "/api/v1/admin/sales/lines,customer,403", "/api/v1/admin/sales/lines,planner,403", "/api/v1/admin/sales/lines,admin,200",
@@ -144,6 +151,7 @@ class SecurityPolicyTest {
             case "planner" -> valid("CUSTOMER", "SALES_PLANNER");
             case "admin" -> valid("CUSTOMER", "ADMIN");
             case "owner" -> valid("CUSTOMER", "GROUND_OWNER");
+            case "catalog" -> valid("CUSTOMER", "CATALOG_MANAGER");
             default -> throw new IllegalArgumentException(who);
         };
         org.assertj.core.api.Assertions.assertThat(status(path, bearer)).isEqualTo(expected);
