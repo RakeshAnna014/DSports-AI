@@ -214,3 +214,21 @@ The brief (pasted by the owner; paste it again to resume) orders the remaining w
 4. Push command and PR description given to the owner.
 
 **Resume point:** after the owner has pushed, merged and pasted any CI failures, start **Gate 1, 4a**: migration V61, the `Tournament` aggregate, use cases and routes around the existing pure `Fixtures` and `PointsTable`.
+
+---
+
+## Product management gate (owner brief of 2026-11-26; build before Gate 1, after the Gate 0 push)
+
+Decisions (owner): variants = family id, photos belong to the family with optional per-variant override; DRAFT added, ACTIVE shown as PUBLISHED; server accepts JPEG and PNG only (content-sniffed, re-encoded, EXIF stripped), the browser converts WebP/HEIC to JPEG first, no new server image library; GCS adapter tested against a fake; internal re-index endpoint with a shared secret (min 32 chars, in `.env.example`, refused without it, not public); default warehouse configured and pre-selected; duplicate = new DRAFT, new SKU, no photos; sourcing prefill = facts only, no images; bulk add = CSV only.
+
+| Step | State |
+|---|---|
+| 1 Role `CATALOG_MANAGER`, admin screen, role audit, security rules and policy rows | **done** (91fcd4b, 59b9443): catalog managers reach `/api/admin/catalog/products/**` and a read-only view of sports/categories/brands; prices, inventory, orders, returns, users, role grants stay ADMIN |
+| 2 Domain: DRAFT/publish **done** (this commit); still to do: `catalog_audit_log` (who, what, before -> after, when) and hooking create/edit/publish/archive/price into it; family id, variant label and tags; price columns to NUMERIC(12,2); default warehouse setting; the wizard use case (basics, variants, price/MRP, initial stock) | in progress |
+| 3 Media (storage port, local and GCS adapters, JPEG/PNG sniffing, EXIF strip, three sizes, random names, read-only serving, orphan cleanup job) | todo |
+| 4 Outbox event to a re-index endpoint in the AI service (`index_one`, `remove`), shared secret | todo |
+| 5 Staff screens (list, wizard, preview, browser-side image conversion) | todo |
+| 6 Sourcing prefill | todo |
+| 7 CSV bulk add | todo |
+
+Known gap until step 2 is finished: the existing product create/edit/archive/image routes (now reachable by a catalog manager) are not yet audited. Nobody holds the role yet, and the audit hook is the next commit.
