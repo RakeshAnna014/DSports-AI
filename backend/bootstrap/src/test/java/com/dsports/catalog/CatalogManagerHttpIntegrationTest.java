@@ -197,6 +197,16 @@ class CatalogManagerHttpIntegrationTest {
         call(manager, HttpMethod.POST, "/api/admin/catalog/products/" + firstId + "/variants",
             Map.of("variantLabel", " ", "mrp", 520, "sellingPrice", 470, "startingStock", 8)).expectStatus().isBadRequest();
 
+        // A copy is a new draft with a new SKU, the same price, no stock, and is not a variant of the original.
+        @SuppressWarnings("unchecked") var copy = (Map<String, Object>) json(call(manager, HttpMethod.POST, "/api/admin/catalog/products/" + firstId + "/duplicate", null).expectStatus().isCreated()).get("product");
+        assertThat(copy.get("status")).isEqualTo("DRAFT");
+        assertThat(copy.get("sku")).isNotIn(first.get("sku"), second.get("sku"));
+        assertThat(String.valueOf(copy.get("name"))).endsWith("(copy)");
+        assertThat(copy.get("images").toString()).isEqualTo("[]");
+        var copyStock = db.sql("SELECT available_quantity FROM inventory WHERE product_id = :id").bind("id", UUID.fromString((String) copy.get("id"))).map((r, m) -> r.get("available_quantity", Integer.class)).one().block();
+        assertThat(copyStock).isZero();
+        assertThat(jsonList(call(manager, HttpMethod.GET, "/api/admin/catalog/products/" + firstId + "/variants", null).expectStatus().isOk())).hasSize(2);
+
         call(manager, HttpMethod.PUT, "/api/admin/catalog/products/" + firstId + "/tags", Map.of("tags", List.of(" Left Hand ", "left hand", "Gloves"))).expectStatus().isOk();
         @SuppressWarnings("unchecked") var tags = (List<String>) json(call(manager, HttpMethod.GET, "/api/admin/catalog/products/" + firstId + "/tags", null).expectStatus().isOk()).get("tags");
         assertThat(tags).containsExactly("gloves", "left hand");

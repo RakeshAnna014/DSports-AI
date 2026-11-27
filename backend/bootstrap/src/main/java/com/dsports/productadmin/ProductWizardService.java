@@ -123,6 +123,14 @@ public class ProductWizardService {
         });
     }
 
+    /** A copy to start from: a new DRAFT with a new SKU, the same facts and price, no photos and no stock; the copy is its own item, not a variant. */
+    public Mono<Created> duplicate(UUID actor, UUID sourceProductId) {
+        return products.find(sourceProductId).flatMap(source -> activePrice(sourceProductId)
+            .switchIfEmpty(Mono.error(bad("Set a price on this product before copying it.")))
+            .flatMap(price -> createDraft(actor, new NewProduct(source.name() + " (copy)", source.description(), source.brandId(), source.categoryId(),
+                source.sportId(), null, null, price.mrp(), price.sellingPrice(), 0, null, null))));
+    }
+
     public record VariantView(UUID productId, String label, String sku, String status, PriceView price) {
     }
 

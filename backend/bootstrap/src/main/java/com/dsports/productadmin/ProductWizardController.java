@@ -86,6 +86,13 @@ public class ProductWizardController {
         return wizard.addVariant(actor(authentication), id, new ProductWizardService.NewVariant(r.variantLabel(), r.sku(), r.mrp(), r.sellingPrice(), r.startingStock(), r.reorderLevel()));
     }
 
+    @PostMapping("/{id}/duplicate")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Copy a product as a new draft", description = "Same name (with 'copy'), description, brand, category, sport and price; a new SKU; no photos; no stock.")
+    public Mono<Created> duplicate(Authentication authentication, @PathVariable UUID id) {
+        return wizard.duplicate(actor(authentication), id);
+    }
+
     @GetMapping("/{id}/variants")
     @Operation(summary = "All variants of this product's family", description = "Each with its label, SKU, status and live price; the product itself is included.")
     public Flux<ProductWizardService.VariantView> variants(@PathVariable UUID id) {
