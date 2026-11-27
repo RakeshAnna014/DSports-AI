@@ -82,7 +82,10 @@ springdoc:
     disabled: true
 
 app:
-  rate-limit:                       # in-memory, per instance (see docs/SECURITY.md); set enabled=false to switch the filter off
+  catalog:
+    default-warehouse-id: ${CATALOG_DEFAULT_WAREHOUSE_ID:00000000-0000-0000-0000-000000009001}   # pre-selected warehouse for the starting stock of new products
+    currency: ${CATALOG_CURRENCY:INR}                                                              # currency of the prices set in the product wizard
+  rate-limit:                      # in-memory, per instance (see docs/SECURITY.md); set enabled=false to switch the filter off
     enabled: ${RATE_LIMIT_ENABLED:true}
     auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:20}          # login/register/refresh per client address
     tickets-per-minute: ${RATE_LIMIT_TICKETS_PER_MINUTE:10}    # ticket creation per authenticated user (messages: 3x)

@@ -220,6 +220,11 @@ public class CatalogInfrastructureConfiguration {
     }
 
     @Bean
+    public SuggestIdentifiersUseCase suggestIdentifiersUseCase(ProductRepository productRepository) {
+        return new SuggestIdentifiersUseCase(productRepository);
+    }
+
+    @Bean
     public PublishProductUseCase publishProductUseCase(ProductRepository productRepository) {
         return new PublishProductUseCase(productRepository);
     }

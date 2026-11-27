@@ -66,6 +66,12 @@ public class AuditedProductAdmin {
             .flatMap(created -> record(actor, created.id(), Action.CREATED, ProductAuditDiff.between(null, created)).thenReturn(created)));
     }
 
+    /** The wizard's first save: a DRAFT nobody but staff can see. */
+    public Mono<ProductResult> createDraft(UUID actor, CreateProductCommand command) {
+        return tx.transactional(create.executeDraft(command)
+            .flatMap(created -> record(actor, created.id(), Action.CREATED, ProductAuditDiff.between(null, created)).thenReturn(created)));
+    }
+
     public Mono<ProductResult> update(UUID actor, UpdateProductCommand command) {
         return changing(actor, command.productId(), Action.UPDATED, () -> update.execute(command));
     }

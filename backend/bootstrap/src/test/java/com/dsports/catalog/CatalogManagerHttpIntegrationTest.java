@@ -125,6 +125,57 @@ class CatalogManagerHttpIntegrationTest {
     }
 
     @Test
+    void aCatalogManagerCreatesADraftWithPriceAndStartingStockThatCustomersCannotSeeUntilPublished() {
+        var manager = withRole("manager", "CATALOG_MANAGER");
+        var customer = register("customer");
+        var suffix = UUID.randomUUID().toString().substring(0, 8);
+        var draft = new java.util.HashMap<String, Object>(Map.of("name", "Kashmir Willow Bat " + suffix, "description", "Light and balanced",
+            "brandId", first("brands"), "categoryId", first("categories"), "sportId", first("sports"), "variantLabel", "Size 5",
+            "mrp", 1500, "sellingPrice", 1299, "startingStock", 20));
+
+        // Money rules: MRP never below the price; customers cannot use the wizard.
+        var bad = new java.util.HashMap<>(draft);
+        bad.put("mrp", 1000);
+        call(manager, HttpMethod.POST, "/api/admin/catalog/products/draft", bad).expectStatus().isBadRequest();
+        call(customer, HttpMethod.POST, "/api/admin/catalog/products/draft", draft).expectStatus().isForbidden();
+
+        var created = json(call(manager, HttpMethod.POST, "/api/admin/catalog/products/draft", draft).expectStatus().isCreated());
+        @SuppressWarnings("unchecked") var product = (Map<String, Object>) created.get("product");
+        var id = (String) product.get("id");
+        assertThat(product.get("status")).isEqualTo("DRAFT");
+        assertThat((String) product.get("sku")).startsWith("KASHMIR-WILLOW-BAT").endsWith("SIZE-5");
+
+        // Stock was set once, in the default warehouse.
+        var stock = db.sql("SELECT available_quantity FROM inventory WHERE product_id = :id").bind("id", UUID.fromString(id)).map((r, m) -> r.get("available_quantity", Integer.class)).one().block();
+        assertThat(stock).isEqualTo(20);
+
+        // A draft is invisible to customers and anonymous visitors; staff see it.
+        call(customer, HttpMethod.GET, "/api/catalog/products/" + id, null).expectStatus().isNotFound();
+        web.get().uri("/api/catalog/products/" + id).exchange().expectStatus().isNotFound();
+        assertThat(jsonList(web.get().uri("/api/catalog/products?size=500").exchange().expectStatus().isOk()).toString()).doesNotContain(id);
+        call(manager, HttpMethod.GET, "/api/admin/catalog/products/" + id, null).expectStatus().isOk();
+
+        // The price can be changed (audited before and after); an MRP below the price is refused.
+        call(manager, HttpMethod.PUT, "/api/admin/catalog/products/" + id + "/price", Map.of("mrp", 1400, "sellingPrice", 1499)).expectStatus().isBadRequest();
+        call(manager, HttpMethod.PUT, "/api/admin/catalog/products/" + id + "/price", Map.of("mrp", 1600, "sellingPrice", 1399)).expectStatus().isOk();
+        assertThat(json(call(manager, HttpMethod.GET, "/api/admin/catalog/products/" + id + "/price", null).expectStatus().isOk()).get("sellingPrice").toString()).startsWith("1399");
+
+        // Publishing makes it visible.
+        call(manager, HttpMethod.PATCH, "/api/admin/catalog/products/" + id + "/publish", null).expectStatus().isOk();
+        web.get().uri("/api/catalog/products/" + id).exchange().expectStatus().isOk();
+
+        var history = jsonList(call(manager, HttpMethod.GET, "/api/admin/catalog/products/" + id + "/history", null).expectStatus().isOk());
+        assertThat(history.stream().map(h -> String.valueOf(h.get("action"))).toList())
+            .containsExactly("PUBLISHED", "PRICE_CHANGED", "STARTING_STOCK_SET", "PRICE_CHANGED", "CREATED");
+        @SuppressWarnings("unchecked") var priceChange = (Map<String, Map<String, Object>>) history.get(1).get("changes");
+        assertThat(priceChange.get("sellingPrice")).containsEntry("before", "1299.00").containsEntry("after", "1399.00");
+        assertThat(priceChange.get("mrp")).containsEntry("before", "1500.00").containsEntry("after", "1600.00");
+
+        // There is no route for a catalog manager to change stock afterwards.
+        call(manager, HttpMethod.PATCH, "/api/admin/inventory/stock-in", Map.of()).expectStatus().isForbidden();
+    }
+
+    @Test
     void aCatalogManagerCannotReachAnythingBeyondProducts() {
         var manager = withRole("manager", "CATALOG_MANAGER");
         var someone = UUID.randomUUID();

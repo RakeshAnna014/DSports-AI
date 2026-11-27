@@ -29,7 +29,17 @@ public class CreateProductUseCase {
         this.sportRepository = sportRepository;
     }
 
+    /** The original admin route: the product is visible to customers straight away. */
     public Mono<ProductResult> execute(CreateProductCommand command) {
+        return create(command, Product::create);
+    }
+
+    /** The wizard: the product starts as a DRAFT that customers and the assistant cannot see until it is published. */
+    public Mono<ProductResult> executeDraft(CreateProductCommand command) {
+        return create(command, Product::createDraft);
+    }
+
+    private Mono<ProductResult> create(CreateProductCommand command, ProductFactory factory) {
         var sku = SKU.from(command.sku());
         var name = ProductName.from(command.name());
         var slug = Slug.from(command.slug());
@@ -58,11 +68,17 @@ public class CreateProductUseCase {
                         return Mono.error(new CatalogDomainException(CatalogErrorCode.DUPLICATE_SLUG,
                                 "Product with slug '" + command.slug() + "' already exists"));
                     }
-                    var product = Product.create(sku, name, slug, description,
+                    var product = factory.build(sku, name, slug, description,
                             brandId, categoryId, sportId, weight, dimensions);
                     return productRepository.save(product)
                             .thenReturn(ProductResultMapper.toResult(product));
                 });
+    }
+
+    @FunctionalInterface
+    private interface ProductFactory {
+        Product build(SKU sku, ProductName name, Slug slug, ProductDescription description,
+                      BrandId brandId, CategoryId categoryId, SportId sportId, Weight weight, Dimensions dimensions);
     }
 
     private Mono<Void> validateReferences(BrandId brandId, CategoryId categoryId, SportId sportId,
