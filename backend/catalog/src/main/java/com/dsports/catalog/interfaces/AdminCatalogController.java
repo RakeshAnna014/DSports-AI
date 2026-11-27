@@ -2,6 +2,7 @@ package com.dsports.catalog.interfaces;
 
 import com.dsports.catalog.application.command.*;
 import com.dsports.catalog.application.result.BrandResult;
+import com.dsports.catalog.application.result.ProductAuditEntry;
 import com.dsports.catalog.application.result.CategoryResult;
 import com.dsports.catalog.application.result.ProductResult;
 import com.dsports.catalog.application.result.SportResult;
@@ -19,6 +20,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -27,7 +30,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping(path = "/api/admin/catalog", produces = MediaType.APPLICATION_JSON_VALUE)
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'CATALOG_MANAGER')")
 @Tag(name = "Admin")
 @SecurityRequirement(name = "bearer-jwt")
 public class AdminCatalogController {
@@ -52,13 +55,8 @@ public class AdminCatalogController {
     private final GetAllBrandsUseCase getAllBrandsUseCase;
     private final GetAllProductsUseCase getAllProductsUseCase;
 
-    private final CreateProductUseCase createProductUseCase;
-    private final UpdateProductUseCase updateProductUseCase;
-    private final ArchiveProductUseCase archiveProductUseCase;
+    private final AuditedProductAdmin products;
     private final GetProductUseCase getProductUseCase;
-    private final AddImageUseCase addImageUseCase;
-    private final RemoveImageUseCase removeImageUseCase;
-    private final ChangePrimaryImageUseCase changePrimaryImageUseCase;
 
     public AdminCatalogController(CreateSportUseCase createSportUseCase,
                                    UpdateSportUseCase updateSportUseCase,
@@ -76,13 +74,8 @@ public class AdminCatalogController {
                                    GetAllCategoriesUseCase getAllCategoriesUseCase,
                                    GetAllBrandsUseCase getAllBrandsUseCase,
                                    GetAllProductsUseCase getAllProductsUseCase,
-                                   CreateProductUseCase createProductUseCase,
-                                   UpdateProductUseCase updateProductUseCase,
-                                   ArchiveProductUseCase archiveProductUseCase,
-                                   GetProductUseCase getProductUseCase,
-                                   AddImageUseCase addImageUseCase,
-                                   RemoveImageUseCase removeImageUseCase,
-                                   ChangePrimaryImageUseCase changePrimaryImageUseCase) {
+                                   AuditedProductAdmin products,
+                                   GetProductUseCase getProductUseCase) {
         this.createSportUseCase = createSportUseCase;
         this.updateSportUseCase = updateSportUseCase;
         this.archiveSportUseCase = archiveSportUseCase;
@@ -99,19 +92,15 @@ public class AdminCatalogController {
         this.getAllCategoriesUseCase = getAllCategoriesUseCase;
         this.getAllBrandsUseCase = getAllBrandsUseCase;
         this.getAllProductsUseCase = getAllProductsUseCase;
-        this.createProductUseCase = createProductUseCase;
-        this.updateProductUseCase = updateProductUseCase;
-        this.archiveProductUseCase = archiveProductUseCase;
+        this.products = products;
         this.getProductUseCase = getProductUseCase;
-        this.addImageUseCase = addImageUseCase;
-        this.removeImageUseCase = removeImageUseCase;
-        this.changePrimaryImageUseCase = changePrimaryImageUseCase;
     }
 
     // ============ SPORTS ============
 
     @PostMapping("/sports")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Create sport", description = "Create a new sport (Admin only)")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Sport created",
@@ -124,6 +113,7 @@ public class AdminCatalogController {
     }
 
     @PutMapping("/sports/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Update sport", description = "Update an existing sport (Admin only)")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Sport updated",
@@ -137,6 +127,7 @@ public class AdminCatalogController {
     }
 
     @PostMapping("/sports/{id}/archive")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Archive sport", description = "Archive a sport (Admin only)")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Sport archived",
@@ -171,6 +162,7 @@ public class AdminCatalogController {
 
     @PostMapping("/categories")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Create category", description = "Create a new category (Admin only)")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Category created",
@@ -183,6 +175,7 @@ public class AdminCatalogController {
     }
 
     @PutMapping("/categories/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Update category", description = "Update an existing category (Admin only)")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Category updated",
@@ -196,6 +189,7 @@ public class AdminCatalogController {
     }
 
     @PostMapping("/categories/{id}/archive")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Archive category", description = "Archive a category (Admin only)")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Category archived",
@@ -230,6 +224,7 @@ public class AdminCatalogController {
 
     @PostMapping("/brands")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Create brand", description = "Create a new brand (Admin only)")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Brand created",
@@ -242,6 +237,7 @@ public class AdminCatalogController {
     }
 
     @PutMapping("/brands/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Update brand", description = "Update an existing brand (Admin only)")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Brand updated",
@@ -255,6 +251,7 @@ public class AdminCatalogController {
     }
 
     @PostMapping("/brands/{id}/archive")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Archive brand", description = "Archive a brand (Admin only)")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Brand archived",
@@ -296,8 +293,8 @@ public class AdminCatalogController {
         @ApiResponse(responseCode = "400", description = "Validation error"),
         @ApiResponse(responseCode = "409", description = "Product already exists")
     })
-    public Mono<ProductResult> createProduct(@Valid @RequestBody CreateProductCommand command) {
-        return createProductUseCase.execute(command);
+    public Mono<ProductResult> createProduct(Authentication authentication, @Valid @RequestBody CreateProductCommand command) {
+        return products.create(actor(authentication), command);
     }
 
     @PutMapping("/products/{id}")
@@ -308,12 +305,12 @@ public class AdminCatalogController {
         @ApiResponse(responseCode = "400", description = "Validation error"),
         @ApiResponse(responseCode = "404", description = "Product not found")
     })
-    public Mono<ProductResult> updateProduct(@Parameter(description = "Product ID") @PathVariable UUID id,
+    public Mono<ProductResult> updateProduct(Authentication authentication, @Parameter(description = "Product ID") @PathVariable UUID id,
                                               @Valid @RequestBody UpdateProductRequestBody body) {
         var command = new UpdateProductCommand(ProductId.fromUUID(id), body.sku(), body.name(), body.slug(),
                 body.description(), body.brandId(), body.categoryId(), body.sportId(),
                 body.weight(), body.weightUnit(), body.length(), body.width(), body.height(), body.dimensionUnit());
-        return updateProductUseCase.execute(command);
+        return products.update(actor(authentication), command);
     }
 
     @PatchMapping("/products/{id}/archive")
@@ -323,8 +320,27 @@ public class AdminCatalogController {
             content = @Content(schema = @Schema(implementation = ProductResult.class))),
         @ApiResponse(responseCode = "404", description = "Product not found")
     })
-    public Mono<ProductResult> archiveProduct(@Parameter(description = "Product ID") @PathVariable UUID id) {
-        return archiveProductUseCase.execute(new ArchiveProductCommand(ProductId.fromUUID(id)));
+    public Mono<ProductResult> archiveProduct(Authentication authentication, @Parameter(description = "Product ID") @PathVariable UUID id) {
+        return products.archive(actor(authentication), ProductId.fromUUID(id));
+    }
+
+    @PatchMapping("/products/{id}/publish")
+    @Operation(summary = "Publish product", description = "Make a draft product visible to customers and the shopping assistant (Admin or catalog manager)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Product published",
+            content = @Content(schema = @Schema(implementation = ProductResult.class))),
+        @ApiResponse(responseCode = "404", description = "Product not found"),
+        @ApiResponse(responseCode = "409", description = "Already published or archived")
+    })
+    public Mono<ProductResult> publishProduct(Authentication authentication, @Parameter(description = "Product ID") @PathVariable UUID id) {
+        return products.publish(actor(authentication), ProductId.fromUUID(id));
+    }
+
+    @GetMapping("/products/{id}/history")
+    @Operation(summary = "Product change history", description = "Who changed what and when, most recent first (Admin or catalog manager)")
+    public Flux<ProductAuditEntry> productHistory(@Parameter(description = "Product ID") @PathVariable UUID id,
+                                                   @RequestParam(defaultValue = "50") int limit) {
+        return products.history(id, limit);
     }
 
     @GetMapping("/products")
@@ -356,10 +372,10 @@ public class AdminCatalogController {
         @ApiResponse(responseCode = "400", description = "Validation error"),
         @ApiResponse(responseCode = "404", description = "Product not found")
     })
-    public Mono<ProductResult> addProductImage(@Parameter(description = "Product ID") @PathVariable UUID id,
+    public Mono<ProductResult> addProductImage(Authentication authentication, @Parameter(description = "Product ID") @PathVariable UUID id,
                                                 @Valid @RequestBody AddProductImageRequest request) {
         var command = new AddProductImageCommand(ProductId.fromUUID(id), request.url(), request.displayOrder(), request.primary());
-        return addImageUseCase.execute(command);
+        return products.addImage(actor(authentication), command);
     }
 
     @DeleteMapping("/products/{id}/images/{imageId}")
@@ -369,10 +385,10 @@ public class AdminCatalogController {
             content = @Content(schema = @Schema(implementation = ProductResult.class))),
         @ApiResponse(responseCode = "404", description = "Product or image not found")
     })
-    public Mono<ProductResult> removeProductImage(@Parameter(description = "Product ID") @PathVariable UUID id,
+    public Mono<ProductResult> removeProductImage(Authentication authentication, @Parameter(description = "Product ID") @PathVariable UUID id,
                                                    @Parameter(description = "Image ID") @PathVariable UUID imageId) {
         var command = new RemoveProductImageCommand(ProductId.fromUUID(id), ProductImageId.fromUUID(imageId));
-        return removeImageUseCase.execute(command);
+        return products.removeImage(actor(authentication), command);
     }
 
     @PutMapping("/products/{id}/images/{imageId}/primary")
@@ -382,9 +398,16 @@ public class AdminCatalogController {
             content = @Content(schema = @Schema(implementation = ProductResult.class))),
         @ApiResponse(responseCode = "404", description = "Product or image not found")
     })
-    public Mono<ProductResult> changePrimaryImage(@Parameter(description = "Product ID") @PathVariable UUID id,
+    public Mono<ProductResult> changePrimaryImage(Authentication authentication, @Parameter(description = "Product ID") @PathVariable UUID id,
                                                    @Parameter(description = "Image ID") @PathVariable UUID imageId) {
         var command = new ChangePrimaryImageCommand(ProductId.fromUUID(id), ProductImageId.fromUUID(imageId));
-        return changePrimaryImageUseCase.execute(command);
+        return products.changePrimaryImage(actor(authentication), command);
+    }
+
+    private static UUID actor(Authentication authentication) {
+        if (authentication == null || authentication.getPrincipal() == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated");
+        }
+        return UUID.fromString(authentication.getPrincipal().toString());
     }
 }

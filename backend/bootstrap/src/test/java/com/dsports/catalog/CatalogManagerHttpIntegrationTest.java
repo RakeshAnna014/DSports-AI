@@ -1,0 +1,160 @@
+package com.dsports.catalog;
+
+import com.dsports.DSportsApplication;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.reactive.server.WebTestClient;
+import org.testcontainers.containers.PostgreSQLContainer;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * A catalog manager over real HTTP with real authentication, on the whole application against a throwaway PostgreSQL:
+ * can manage products (and every change is audited with who, what, before and after), cannot touch anything else
+ * (sports/categories/brands changes, payments and refunds, orders, inventory, prices, role grants, outbox), and customers get nothing.
+ */
+@Tag("integration")
+@SpringBootTest(classes = DSportsApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+    "app.ground.expiry-initial-delay=PT24H", "app.orders.expiry-initial-delay=PT24H", "app.outbox.initial-delay=PT24H"})
+class CatalogManagerHttpIntegrationTest {
+
+    private static final String PASSWORD = "Sup3rSecret!pass";
+    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    static {
+        POSTGRES.start();
+    }
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) {
+        registry.add("spring.r2dbc.url", () -> "r2dbc:postgresql://" + POSTGRES.getHost() + ":" + POSTGRES.getFirstMappedPort() + "/" + POSTGRES.getDatabaseName());
+        registry.add("spring.r2dbc.username", POSTGRES::getUsername);
+        registry.add("spring.r2dbc.password", POSTGRES::getPassword);
+        registry.add("spring.flyway.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.flyway.user", POSTGRES::getUsername);
+        registry.add("spring.flyway.password", POSTGRES::getPassword);
+    }
+
+    @Autowired private WebTestClient web;
+    @Autowired private DatabaseClient db;
+
+    private record Account(UUID id, String email, String token) {
+    }
+
+    private Account register(String prefix) {
+        var email = prefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        web.post().uri("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(Map.of("email", email, "password", PASSWORD, "firstName", "Test", "lastName", prefix)).exchange().expectStatus().isCreated();
+        return login(email);
+    }
+
+    private Account login(String email) {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> body = web.post().uri("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(Map.of("email", email, "password", PASSWORD)).exchange().expectStatus().isOk().expectBody(Map.class).returnResult().getResponseBody();
+        return new Account(UUID.fromString((String) body.get("userId")), email, (String) body.get("accessToken"));
+    }
+
+    private Account withRole(String prefix, String role) {
+        var account = register(prefix);
+        db.sql("INSERT INTO customer_roles (customer_id, role) VALUES (:id, :role)").bind("id", account.id()).bind("role", role).fetch().rowsUpdated().block();
+        return login(account.email());
+    }
+
+    private UUID first(String table) {
+        return db.sql("SELECT id FROM " + table + " LIMIT 1").map((r, m) -> r.get("id", UUID.class)).one().block();
+    }
+
+    private WebTestClient.ResponseSpec call(Account who, HttpMethod method, String uri, Object body) {
+        var spec = web.method(method).uri(uri).headers(h -> h.setBearerAuth(who.token()));
+        return (body == null ? spec : spec.contentType(MediaType.APPLICATION_JSON).bodyValue(body)).exchange();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> json(WebTestClient.ResponseSpec response) {
+        return response.expectBody(Map.class).returnResult().getResponseBody();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> jsonList(WebTestClient.ResponseSpec response) {
+        return response.expectBodyList(Map.class).returnResult().getResponseBody().stream().map(m -> (Map<String, Object>) m).toList();
+    }
+
+    private Map<String, Object> productBody(String sku, String name, String slug) {
+        return Map.of("sku", sku, "name", name, "slug", slug, "description", "Made of English willow",
+            "brandId", first("brands"), "categoryId", first("categories"), "sportId", first("sports"));
+    }
+
+    @Test
+    void aCatalogManagerManagesProductsAndEveryChangeIsAuditedWhileCustomersGetNothing() {
+        var manager = withRole("manager", "CATALOG_MANAGER");
+        var customer = register("customer");
+        var suffix = UUID.randomUUID().toString().substring(0, 8);
+
+        call(customer, HttpMethod.GET, "/api/admin/catalog/products", null).expectStatus().isForbidden();
+        call(customer, HttpMethod.POST, "/api/admin/catalog/products", productBody("C-" + suffix, "Nope", "nope-" + suffix)).expectStatus().isForbidden();
+        web.get().uri("/api/admin/catalog/products").exchange().expectStatus().isUnauthorized();
+
+        var created = json(call(manager, HttpMethod.POST, "/api/admin/catalog/products", productBody("BAT-" + suffix, "Willow Bat", "willow-bat-" + suffix)).expectStatus().isCreated());
+        var id = (String) created.get("id");
+        var edited = productBody("BAT-" + suffix, "Willow Bat Pro", "willow-bat-" + suffix);
+        call(manager, HttpMethod.PUT, "/api/admin/catalog/products/" + id, edited).expectStatus().isOk();
+        call(manager, HttpMethod.PUT, "/api/admin/catalog/products/" + id + "/attributes", Map.of("attributes", Map.of("material", "Willow"))).expectStatus().isOk();
+        call(manager, HttpMethod.PATCH, "/api/admin/catalog/products/" + id + "/archive", null).expectStatus().isOk();
+        // An archived product is final: a second archive is refused and writes no audit record.
+        call(manager, HttpMethod.PATCH, "/api/admin/catalog/products/" + id + "/archive", null).expectStatus().is4xxClientError();
+
+        var history = jsonList(call(manager, HttpMethod.GET, "/api/admin/catalog/products/" + id + "/history", null).expectStatus().isOk());
+        assertThat(history.stream().map(h -> String.valueOf(h.get("action"))).toList()).containsExactly("ARCHIVED", "ATTRIBUTES_CHANGED", "UPDATED", "CREATED");
+        assertThat(history).allSatisfy(h -> assertThat(h.get("actorId")).isEqualTo(manager.id().toString()));
+        var updated = history.get(2);
+        @SuppressWarnings("unchecked") var name = (Map<String, Object>) ((Map<String, Object>) updated.get("changes")).get("name");
+        assertThat(name).containsEntry("before", "Willow Bat").containsEntry("after", "Willow Bat Pro");
+        assertThat(((Map<?, ?>) updated.get("changes")).keySet().stream().map(String::valueOf).toList()).containsExactly("name");
+    }
+
+    @Test
+    void aCatalogManagerCannotReachAnythingBeyondProducts() {
+        var manager = withRole("manager", "CATALOG_MANAGER");
+        var someone = UUID.randomUUID();
+        var forbidden = List.of(
+            // sports, categories, brands: read for the dropdowns only; changes stay with administrators
+            Map.entry(HttpMethod.POST, "/api/admin/catalog/sports"),
+            Map.entry(HttpMethod.POST, "/api/admin/catalog/categories"),
+            Map.entry(HttpMethod.POST, "/api/admin/catalog/brands"),
+            Map.entry(HttpMethod.POST, "/api/admin/catalog/sports/" + someone + "/archive"),
+            // payments, refunds, orders
+            Map.entry(HttpMethod.GET, "/api/v1/admin/refunds"),
+            Map.entry(HttpMethod.POST, "/api/v1/admin/payments/" + someone + "/refunds"),
+            Map.entry(HttpMethod.GET, "/api/v1/admin/orders"),
+            // stock and prices outside the product wizard
+            Map.entry(HttpMethod.PATCH, "/api/admin/inventory/adjust"),
+            Map.entry(HttpMethod.PATCH, "/api/admin/inventory/stock-in"),
+            Map.entry(HttpMethod.POST, "/api/admin/prices"),
+            // roles, administration
+            Map.entry(HttpMethod.GET, "/api/v1/admin/catalog-managers"),
+            Map.entry(HttpMethod.POST, "/api/v1/admin/catalog-managers"),
+            Map.entry(HttpMethod.POST, "/api/v1/admin/ground-owners"),
+            Map.entry(HttpMethod.GET, "/api/v1/admin/outbox"),
+            Map.entry(HttpMethod.GET, "/api/v1/admin/fulfilment"));
+        for (var route : forbidden) {
+            var body = route.getKey() == HttpMethod.GET ? null : Map.of();
+            call(manager, route.getKey(), route.getValue(), body).expectStatus().isForbidden();
+        }
+        // The read-only dropdown lists are open to them.
+        call(manager, HttpMethod.GET, "/api/admin/catalog/sports", null).expectStatus().isOk();
+        call(manager, HttpMethod.GET, "/api/admin/catalog/brands", null).expectStatus().isOk();
+        call(manager, HttpMethod.GET, "/api/admin/catalog/categories", null).expectStatus().isOk();
+    }
+}

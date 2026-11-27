@@ -1,6 +1,8 @@
 package com.dsports.catalog.infrastructure.config;
 
 import com.dsports.catalog.application.port.ProductAttributeRepository;
+import com.dsports.catalog.application.port.ProductAuditLog;
+import java.time.Clock;
 import com.dsports.catalog.application.usecase.ProductAttributesUseCase;
 import com.dsports.catalog.infrastructure.persistence.repository.ProductAttributeR2dbcRepositoryAdapter;
 import com.dsports.catalog.application.port.BrandRepository;
@@ -215,6 +217,27 @@ public class CatalogInfrastructureConfiguration {
     public ProductAttributesUseCase productAttributesUseCase(ProductRepository productRepository,
                                                              ProductAttributeRepository productAttributeRepository) {
         return new ProductAttributesUseCase(productRepository, productAttributeRepository);
+    }
+
+    @Bean
+    public PublishProductUseCase publishProductUseCase(ProductRepository productRepository) {
+        return new PublishProductUseCase(productRepository);
+    }
+
+    @Bean
+    public ProductAuditLog productAuditLog(DatabaseClient databaseClient) {
+        return new ProductAuditR2dbcAdapter(databaseClient);
+    }
+
+    @Bean
+    public AuditedProductAdmin auditedProductAdmin(CreateProductUseCase create, UpdateProductUseCase update,
+                                                   PublishProductUseCase publish, ArchiveProductUseCase archive,
+                                                   AddImageUseCase addImage, RemoveImageUseCase removeImage,
+                                                   ChangePrimaryImageUseCase changePrimary, ProductAttributesUseCase attributes,
+                                                   GetProductUseCase get, ProductAuditLog audit,
+                                                   TransactionalOperator transactionalOperator, Clock clock) {
+        return new AuditedProductAdmin(create, update, publish, archive, addImage, removeImage, changePrimary,
+                attributes, get, audit, transactionalOperator, clock);
     }
 
     @Bean
