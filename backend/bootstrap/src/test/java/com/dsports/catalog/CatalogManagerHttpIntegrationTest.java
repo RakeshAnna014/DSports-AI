@@ -166,13 +166,43 @@ class CatalogManagerHttpIntegrationTest {
 
         var history = jsonList(call(manager, HttpMethod.GET, "/api/admin/catalog/products/" + id + "/history", null).expectStatus().isOk());
         assertThat(history.stream().map(h -> String.valueOf(h.get("action"))).toList())
-            .containsExactly("PUBLISHED", "PRICE_CHANGED", "STARTING_STOCK_SET", "PRICE_CHANGED", "CREATED");
+            .containsExactly("PUBLISHED", "PRICE_CHANGED", "STARTING_STOCK_SET", "PRICE_CHANGED", "VARIANT_SET", "CREATED");
         @SuppressWarnings("unchecked") var priceChange = (Map<String, Map<String, Object>>) history.get(1).get("changes");
         assertThat(priceChange.get("sellingPrice")).containsEntry("before", "1299.00").containsEntry("after", "1399.00");
         assertThat(priceChange.get("mrp")).containsEntry("before", "1500.00").containsEntry("after", "1600.00");
 
         // There is no route for a catalog manager to change stock afterwards.
         call(manager, HttpMethod.PATCH, "/api/admin/inventory/stock-in", Map.of()).expectStatus().isForbidden();
+    }
+
+    @Test
+    void sizesOfOneProductShareAFamilyAndTagsAreCleanedAndAudited() {
+        var manager = withRole("manager", "CATALOG_MANAGER");
+        var suffix = UUID.randomUUID().toString().substring(0, 8);
+        var draft = Map.<String, Object>of("name", "Grip Gloves " + suffix, "brandId", first("brands"), "categoryId", first("categories"), "sportId", first("sports"),
+            "variantLabel", "Small", "mrp", 500, "sellingPrice", 450, "startingStock", 5);
+        @SuppressWarnings("unchecked") var first = (Map<String, Object>) json(call(manager, HttpMethod.POST, "/api/admin/catalog/products/draft", draft).expectStatus().isCreated()).get("product");
+        var firstId = (String) first.get("id");
+
+        var large = json(call(manager, HttpMethod.POST, "/api/admin/catalog/products/" + firstId + "/variants",
+            Map.of("variantLabel", "Large", "mrp", 520, "sellingPrice", 470, "startingStock", 8)).expectStatus().isCreated());
+        @SuppressWarnings("unchecked") var second = (Map<String, Object>) large.get("product");
+        assertThat(second.get("name")).isEqualTo(first.get("name"));
+        assertThat(second.get("sku")).isNotEqualTo(first.get("sku"));
+        assertThat(second.get("status")).isEqualTo("DRAFT");
+
+        var family = jsonList(call(manager, HttpMethod.GET, "/api/admin/catalog/products/" + firstId + "/variants", null).expectStatus().isOk());
+        assertThat(family.stream().map(v -> String.valueOf(v.get("label"))).toList()).containsExactly("Small", "Large");
+        // a label is required for a variant
+        call(manager, HttpMethod.POST, "/api/admin/catalog/products/" + firstId + "/variants",
+            Map.of("variantLabel", " ", "mrp", 520, "sellingPrice", 470, "startingStock", 8)).expectStatus().isBadRequest();
+
+        call(manager, HttpMethod.PUT, "/api/admin/catalog/products/" + firstId + "/tags", Map.of("tags", List.of(" Left Hand ", "left hand", "Gloves"))).expectStatus().isOk();
+        @SuppressWarnings("unchecked") var tags = (List<String>) json(call(manager, HttpMethod.GET, "/api/admin/catalog/products/" + firstId + "/tags", null).expectStatus().isOk()).get("tags");
+        assertThat(tags).containsExactly("gloves", "left hand");
+        call(manager, HttpMethod.PUT, "/api/admin/catalog/products/" + firstId + "/tags", Map.of("tags", List.of("<script>"))).expectStatus().is4xxClientError();
+        var history = jsonList(call(manager, HttpMethod.GET, "/api/admin/catalog/products/" + firstId + "/history", null).expectStatus().isOk());
+        assertThat(history.stream().map(h -> String.valueOf(h.get("action"))).toList()).contains("TAGS_CHANGED", "VARIANT_SET");
     }
 
     @Test

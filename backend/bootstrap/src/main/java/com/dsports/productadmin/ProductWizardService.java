@@ -19,10 +19,12 @@ import com.dsports.pricing.application.usecase.UpdatePriceUseCase;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.reactive.TransactionalOperator;
 import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -66,8 +68,27 @@ public class ProductWizardService {
         this.currency = currency;
     }
 
+    /** {@code familyId} is null for a brand-new item, or the family of the item this is another size/weight/colour of. */
     public record NewProduct(String name, String description, UUID brandId, UUID categoryId, UUID sportId, String variantLabel, String sku,
-                             BigDecimal mrp, BigDecimal sellingPrice, int startingStock, Integer reorderLevel) {
+                             BigDecimal mrp, BigDecimal sellingPrice, int startingStock, Integer reorderLevel, UUID familyId) {
+    }
+
+    /** Another size / weight / colour of an existing product: same facts, its own SKU, price and starting stock. */
+    public record NewVariant(String variantLabel, String sku, BigDecimal mrp, BigDecimal sellingPrice, int startingStock, Integer reorderLevel) {
+    }
+
+    public Mono<Created> addVariant(UUID actor, UUID sourceProductId, NewVariant v) {
+        return Mono.defer(() -> {
+            if (v.variantLabel() == null || v.variantLabel().isBlank()) {
+                throw bad("Say which size, weight or colour this one is.");
+            }
+            return products.find(sourceProductId).flatMap(source ->
+                products.variantOf(sourceProductId).map(java.util.Optional::of).defaultIfEmpty(java.util.Optional.empty())
+                    .flatMap(existing -> existing.map(x -> Mono.just(x.familyId()))
+                        .orElseGet(() -> products.setVariant(actor, sourceProductId, null, null).map(x -> x.familyId())))
+                    .flatMap(familyId -> createDraft(actor, new NewProduct(source.name(), source.description(), source.brandId(), source.categoryId(),
+                        source.sportId(), v.variantLabel(), v.sku(), v.mrp(), v.sellingPrice(), v.startingStock(), v.reorderLevel(), familyId))));
+        });
     }
 
     public record Created(ProductResult product, PriceView price, int startingStock, UUID warehouseId) {
@@ -95,10 +116,28 @@ public class ProductWizardService {
             return Mono.zip(skuMono, identifiers.suggestSlug(request.name())).flatMap(ids ->
                 tx.transactional(products.createDraft(actor, new CreateProductCommand(ids.getT1(), request.name(), ids.getT2(), request.description(),
                         request.brandId(), request.categoryId(), request.sportId(), null, null, null, null, null, null))
-                    .flatMap(product -> setFirstPrice(actor, product.id(), request.mrp(), request.sellingPrice())
+                    .flatMap(product -> products.setVariant(actor, product.id(), request.familyId(), request.variantLabel())
+                        .then(setFirstPrice(actor, product.id(), request.mrp(), request.sellingPrice()))
                         .flatMap(price -> setStartingStock(actor, product.id(), request.startingStock(), request.reorderLevel())
                             .thenReturn(new Created(product, price, request.startingStock(), defaultWarehouse))))));
         });
+    }
+
+    public record VariantView(UUID productId, String label, String sku, String status, PriceView price) {
+    }
+
+    public Flux<VariantView> variants(UUID productId) {
+        return products.family(productId).concatMap(v -> products.find(v.productId()).flatMap(p ->
+            currentPrice(p.id()).map(java.util.Optional::of).defaultIfEmpty(java.util.Optional.empty())
+                .map(price -> new VariantView(p.id(), v.label(), p.sku(), p.status(), price.orElse(null)))));
+    }
+
+    public Mono<List<String>> tags(UUID productId) {
+        return products.find(productId).then(products.tags(productId));
+    }
+
+    public Mono<List<String>> replaceTags(UUID actor, UUID productId, List<String> tags) {
+        return products.replaceTags(actor, productId, tags);
     }
 
     public Mono<PriceView> currentPrice(UUID productId) {

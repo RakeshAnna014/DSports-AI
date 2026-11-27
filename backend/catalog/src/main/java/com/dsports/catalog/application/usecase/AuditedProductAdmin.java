@@ -7,6 +7,10 @@ import com.dsports.catalog.application.command.CreateProductCommand;
 import com.dsports.catalog.application.command.RemoveProductImageCommand;
 import com.dsports.catalog.application.command.UpdateProductCommand;
 import com.dsports.catalog.application.port.ProductAuditLog;
+import com.dsports.catalog.application.port.ProductGroupingRepository;
+import com.dsports.catalog.application.port.ProductGroupingRepository.Variant;
+import com.dsports.catalog.domain.exception.CatalogDomainException;
+import com.dsports.catalog.domain.exception.CatalogErrorCode;
 import com.dsports.catalog.application.result.ProductAuditDiff;
 import com.dsports.catalog.application.result.ProductAuditEntry;
 import com.dsports.catalog.application.result.ProductAuditEntry.Action;
@@ -18,7 +22,12 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.TreeSet;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
@@ -40,13 +49,15 @@ public class AuditedProductAdmin {
     private final ProductAttributesUseCase attributes;
     private final GetProductUseCase get;
     private final ProductAuditLog audit;
+    private final ProductGroupingRepository grouping;
     private final TransactionalOperator tx;
     private final Clock clock;
 
     public AuditedProductAdmin(CreateProductUseCase create, UpdateProductUseCase update, PublishProductUseCase publish,
                                ArchiveProductUseCase archive, AddImageUseCase addImage, RemoveImageUseCase removeImage,
                                ChangePrimaryImageUseCase changePrimary, ProductAttributesUseCase attributes,
-                               GetProductUseCase get, ProductAuditLog audit, TransactionalOperator tx, Clock clock) {
+                               GetProductUseCase get, ProductAuditLog audit, ProductGroupingRepository grouping,
+                               TransactionalOperator tx, Clock clock) {
         this.create = create;
         this.update = update;
         this.publish = publish;
@@ -57,6 +68,7 @@ public class AuditedProductAdmin {
         this.attributes = attributes;
         this.get = get;
         this.audit = audit;
+        this.grouping = grouping;
         this.tx = tx;
         this.clock = clock;
     }
@@ -102,6 +114,71 @@ public class AuditedProductAdmin {
                 var changes = attributeChanges(before, after);
                 return (changes.isEmpty() ? Mono.<Void>empty() : record(actor, id.value(), Action.ATTRIBUTES_CHANGED, changes)).thenReturn(after);
             })));
+    }
+
+    /** Puts a product in a family (a new one of its own when {@code familyId} is null) with a short label such as "Size 5" or "Blue". */
+    public Mono<Variant> setVariant(UUID actor, UUID productId, UUID familyId, String label) {
+        var cleaned = label == null || label.isBlank() ? null : label.trim();
+        if (cleaned != null && cleaned.length() > 40) {
+            return Mono.error(new CatalogDomainException(CatalogErrorCode.VALIDATION_ERROR, "A variant label can have at most 40 characters"));
+        }
+        var variant = new Variant(productId, familyId == null ? UUID.randomUUID() : familyId, cleaned);
+        return tx.transactional(grouping.findVariant(productId).map(Optional::of).defaultIfEmpty(Optional.empty()).flatMap(before ->
+            grouping.saveVariant(variant)
+                .then(record(actor, productId, Action.VARIANT_SET, Map.of(
+                    "variantLabel", new Change(before.map(Variant::label).orElse(null), cleaned),
+                    "family", new Change(before.map(v -> v.familyId().toString()).orElse(null), variant.familyId().toString()))))
+                .thenReturn(variant)));
+    }
+
+    public Mono<ProductResult> find(UUID productId) {
+        return get.execute(ProductId.fromUUID(productId));
+    }
+
+    public Mono<Variant> variantOf(UUID productId) {
+        return grouping.findVariant(productId);
+    }
+
+    /** All variants of the same item, the product itself included. */
+    public reactor.core.publisher.Flux<Variant> family(UUID productId) {
+        return grouping.familyOf(productId);
+    }
+
+    public Mono<List<String>> tags(UUID productId) {
+        return grouping.tags(productId);
+    }
+
+    /** Replaces the search tags: lower case, trimmed, no duplicates, at most 15 of 2-40 letters, digits, spaces or hyphens. */
+    public Mono<List<String>> replaceTags(UUID actor, UUID productId, List<String> requested) {
+        return Mono.defer(() -> {
+            var tags = normaliseTags(requested);
+            return tx.transactional(get.execute(ProductId.fromUUID(productId)).then(grouping.tags(productId)).flatMap(before -> {
+                if (before.equals(tags)) {
+                    return Mono.just(tags);
+                }
+                return grouping.replaceTags(productId, tags)
+                    .then(record(actor, productId, Action.TAGS_CHANGED, Map.of("tags", new Change(String.join(", ", before), String.join(", ", tags)))))
+                    .thenReturn(tags);
+            }));
+        });
+    }
+
+    static List<String> normaliseTags(List<String> requested) {
+        var seen = new TreeSet<String>();
+        for (var raw : requested == null ? List.<String>of() : requested) {
+            var tag = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+            if (tag.isEmpty()) {
+                continue;
+            }
+            if (!tag.matches("[a-z0-9][a-z0-9 -]{1,39}")) {
+                throw new CatalogDomainException(CatalogErrorCode.VALIDATION_ERROR, "Tags use 2-40 letters, digits, spaces or hyphens: '" + raw + "'");
+            }
+            seen.add(tag);
+        }
+        if (seen.size() > 15) {
+            throw new CatalogDomainException(CatalogErrorCode.VALIDATION_ERROR, "A product can have at most 15 tags");
+        }
+        return new ArrayList<>(seen);
     }
 
     /** History of one product, most recent first. */

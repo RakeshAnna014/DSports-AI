@@ -41,6 +41,7 @@ class AuditedProductAdminTest {
     private final ProductAttributesUseCase attributes = mock(ProductAttributesUseCase.class);
     private final GetProductUseCase get = mock(GetProductUseCase.class);
     private final ProductAuditLog audit = mock(ProductAuditLog.class);
+    private final com.dsports.catalog.application.port.ProductGroupingRepository grouping = mock(com.dsports.catalog.application.port.ProductGroupingRepository.class);
     private final TransactionalOperator tx = mock(TransactionalOperator.class);
     private AuditedProductAdmin admin;
 
@@ -50,7 +51,7 @@ class AuditedProductAdminTest {
         when(tx.transactional(any(Mono.class))).thenAnswer(call -> call.getArgument(0));
         when(audit.record(any())).thenReturn(Mono.empty());
         admin = new AuditedProductAdmin(create, update, publish, archive, mock(AddImageUseCase.class), mock(RemoveImageUseCase.class),
-            mock(ChangePrimaryImageUseCase.class), attributes, get, audit, tx, Clock.fixed(NOW, ZoneOffset.UTC));
+            mock(ChangePrimaryImageUseCase.class), attributes, get, audit, grouping, tx, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static ProductResult product(UUID id, String name, String status) {
@@ -135,6 +136,30 @@ class AuditedProductAdminTest {
 
         StepVerifier.create(admin.archive(ACTOR, ProductId.fromUUID(id)))
             .expectErrorMessage("audit store down").verify();
+    }
+
+    @Test
+    void tagsAreCleanedAndTheChangeIsRecorded() {
+        var id = UUID.randomUUID();
+        when(get.execute(any())).thenReturn(Mono.just(product(id, "Willow Bat", "DRAFT")));
+        when(grouping.tags(id)).thenReturn(Mono.just(List.of("junior")));
+        when(grouping.replaceTags(any(), any())).thenReturn(Mono.empty());
+
+        StepVerifier.create(admin.replaceTags(ACTOR, id, List.of("  Cricket Bat ", "cricket bat", "Willow", "")))
+            .expectNext(List.of("cricket bat", "willow")).verifyComplete();
+
+        var entry = recorded();
+        assertThat(entry.action()).isEqualTo(Action.TAGS_CHANGED);
+        assertThat(entry.changes().get("tags").before()).isEqualTo("junior");
+        assertThat(entry.changes().get("tags").after()).isEqualTo("cricket bat, willow");
+    }
+
+    @Test
+    void badTagsAreRefused() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> AuditedProductAdmin.normaliseTags(List.of("<script>")))
+            .hasMessageContaining("Tags use 2-40");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> AuditedProductAdmin.normaliseTags(java.util.stream.IntStream.range(0, 16).mapToObj(i -> "tag" + i).toList()))
+            .hasMessageContaining("at most 15");
     }
 
     @Test

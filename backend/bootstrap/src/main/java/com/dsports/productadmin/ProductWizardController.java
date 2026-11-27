@@ -27,9 +27,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 /** The product wizard's money-and-stock steps for administrators and catalog managers. Thin: all rules are in {@link ProductWizardService}. */
@@ -65,7 +67,41 @@ public class ProductWizardController {
         description = "Saves the product as a DRAFT (invisible to customers and the assistant) with its price/MRP and its starting stock in the default warehouse, all or nothing. A SKU is suggested when none is given.")
     public Mono<Created> createDraft(Authentication authentication, @Valid @RequestBody DraftRequest r) {
         return wizard.createDraft(actor(authentication), new NewProduct(r.name(), r.description(), r.brandId(), r.categoryId(), r.sportId(),
-            r.variantLabel(), r.sku(), r.mrp(), r.sellingPrice(), r.startingStock(), r.reorderLevel()));
+            r.variantLabel(), r.sku(), r.mrp(), r.sellingPrice(), r.startingStock(), r.reorderLevel(), null));
+    }
+
+    public record VariantRequest(@NotBlank @Size(max = 40) String variantLabel, @Size(max = 50) String sku,
+                                 @NotNull @DecimalMin("0.00") BigDecimal mrp, @NotNull @DecimalMin("0.01") BigDecimal sellingPrice,
+                                 @Min(0) @Max(ProductWizardService.MAX_STARTING_STOCK) int startingStock, @Min(0) @Max(100_000) Integer reorderLevel) {
+    }
+
+    public record TagsRequest(@NotNull @Size(max = 15) List<@Size(max = 40) String> tags) {
+    }
+
+    @PostMapping("/{id}/variants")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Add another size, weight or colour of a product",
+        description = "Creates a DRAFT with the same name, brand, category and sport as this product, in the same family, with its own SKU, price and starting stock.")
+    public Mono<Created> addVariant(Authentication authentication, @PathVariable UUID id, @Valid @RequestBody VariantRequest r) {
+        return wizard.addVariant(actor(authentication), id, new ProductWizardService.NewVariant(r.variantLabel(), r.sku(), r.mrp(), r.sellingPrice(), r.startingStock(), r.reorderLevel()));
+    }
+
+    @GetMapping("/{id}/variants")
+    @Operation(summary = "All variants of this product's family", description = "Each with its label, SKU, status and live price; the product itself is included.")
+    public Flux<ProductWizardService.VariantView> variants(@PathVariable UUID id) {
+        return wizard.variants(id);
+    }
+
+    @GetMapping("/{id}/tags")
+    @Operation(summary = "Search tags of a product")
+    public Mono<TagsRequest> tags(@PathVariable UUID id) {
+        return wizard.tags(id).map(TagsRequest::new);
+    }
+
+    @PutMapping("/{id}/tags")
+    @Operation(summary = "Replace the search tags of a product", description = "Lower-cased, trimmed, de-duplicated; at most 15 of 2-40 letters, digits, spaces or hyphens. The change is audited.")
+    public Mono<TagsRequest> replaceTags(Authentication authentication, @PathVariable UUID id, @Valid @RequestBody TagsRequest r) {
+        return wizard.replaceTags(actor(authentication), id, r.tags()).map(TagsRequest::new);
     }
 
     @GetMapping("/sku-suggestion")

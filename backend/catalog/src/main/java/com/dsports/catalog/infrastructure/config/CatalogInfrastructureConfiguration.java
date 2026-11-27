@@ -2,6 +2,7 @@ package com.dsports.catalog.infrastructure.config;
 
 import com.dsports.catalog.application.port.ProductAttributeRepository;
 import com.dsports.catalog.application.port.ProductAuditLog;
+import com.dsports.catalog.application.port.ProductGroupingRepository;
 import java.time.Clock;
 import com.dsports.catalog.application.usecase.ProductAttributesUseCase;
 import com.dsports.catalog.infrastructure.persistence.repository.ProductAttributeR2dbcRepositoryAdapter;
@@ -239,10 +240,15 @@ public class CatalogInfrastructureConfiguration {
                                                    PublishProductUseCase publish, ArchiveProductUseCase archive,
                                                    AddImageUseCase addImage, RemoveImageUseCase removeImage,
                                                    ChangePrimaryImageUseCase changePrimary, ProductAttributesUseCase attributes,
-                                                   GetProductUseCase get, ProductAuditLog audit,
+                                                   GetProductUseCase get, ProductAuditLog audit, ProductGroupingRepository grouping,
                                                    TransactionalOperator transactionalOperator, Clock clock) {
         return new AuditedProductAdmin(create, update, publish, archive, addImage, removeImage, changePrimary,
-                attributes, get, audit, transactionalOperator, clock);
+                attributes, get, audit, grouping, transactionalOperator, clock);
+    }
+
+    @Bean
+    public ProductGroupingRepository productGroupingRepository(DatabaseClient databaseClient, TransactionalOperator transactionalOperator) {
+        return new ProductGroupingR2dbcAdapter(databaseClient, transactionalOperator);
     }
 
     @Bean
