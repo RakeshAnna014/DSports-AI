@@ -49,3 +49,9 @@ scratch_shots/
 *.stackdump
 **/credentials*.json
 **/*service-account*.json
+
+# ==========================
+# Uploaded product photos (local development storage)
+# ==========================
+backend/data/
+data/media/

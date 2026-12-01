@@ -46,6 +46,7 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/api-docs/**").permitAll()
                         .pathMatchers("/api-docs/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/catalog/**").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/media/*", "/api/media/*/*").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/prices/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/inventory/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/reviews/product/**").permitAll()
