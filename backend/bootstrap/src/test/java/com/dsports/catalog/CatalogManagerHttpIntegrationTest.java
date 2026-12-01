@@ -248,4 +248,87 @@ class CatalogManagerHttpIntegrationTest {
         call(manager, HttpMethod.GET, "/api/admin/catalog/brands", null).expectStatus().isOk();
         call(manager, HttpMethod.GET, "/api/admin/catalog/categories", null).expectStatus().isOk();
     }
+
+    private String draft(Account manager, String name, String label, int stock) {
+        var body = new java.util.HashMap<String, Object>(Map.of("name", name, "brandId", first("brands"), "categoryId", first("categories"), "sportId", first("sports"),
+            "mrp", 1500, "sellingPrice", 1299, "startingStock", stock));
+        if (label != null) {
+            body.put("variantLabel", label);
+        }
+        @SuppressWarnings("unchecked") var product = (Map<String, Object>) json(call(manager, HttpMethod.POST, "/api/admin/catalog/products/draft", body).expectStatus().isCreated()).get("product");
+        return (String) product.get("id");
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> overview(Account who, String... queryPairs) {
+        return ((List<Map<String, Object>>) json(overviewCall(who, queryPairs).expectStatus().isOk()).get("items"));
+    }
+
+    /** {@code queryPairs} are name, value, name, value ...; values are encoded properly (a raw string would be treated as a URI template). */
+    private WebTestClient.ResponseSpec overviewCall(Account who, String... queryPairs) {
+        return web.get().uri(b -> {
+            b.path("/api/admin/catalog/products/overview");
+            for (int i = 0; i < queryPairs.length; i += 2) {
+                b.queryParam(queryPairs[i], "{v" + i + "}");
+            }
+            var vars = new java.util.HashMap<String, Object>();
+            for (int i = 0; i < queryPairs.length; i += 2) {
+                vars.put("v" + i, queryPairs[i + 1]);
+            }
+            return b.build(vars);
+        }).headers(h -> h.setBearerAuth(who.token())).exchange();
+    }
+
+    @Test
+    void staffSeeEveryProductWithItsStatusPriceStockAndLowStockAndCanSearchAndFilter() {
+        var manager = withRole("manager", "CATALOG_MANAGER");
+        var customer = register("customer");
+        var tag = UUID.randomUUID().toString().substring(0, 8);
+        var low = draft(manager, "Overview Low " + tag, null, 2);      // 2 left, reorder level 5: low stock
+        var fine = draft(manager, "Overview Fine " + tag, null, 50);
+        call(manager, HttpMethod.PATCH, "/api/admin/catalog/products/" + fine + "/publish", null).expectStatus().isOk();
+
+        call(customer, HttpMethod.GET, "/api/admin/catalog/products/overview", null).expectStatus().isForbidden();
+        web.get().uri("/api/admin/catalog/products/overview").exchange().expectStatus().isUnauthorized();
+
+        var found = overview(manager, "search", tag);
+        assertThat(found).extracting(r -> r.get("id")).containsExactlyInAnyOrder(low, fine);
+        var lowRow = found.stream().filter(r -> low.equals(r.get("id"))).findFirst().orElseThrow();
+        assertThat(lowRow).containsEntry("status", "DRAFT").containsEntry("lowStock", true).containsEntry("availableQuantity", 2);
+        assertThat(lowRow.get("sellingPrice").toString()).startsWith("1299");
+        var fineRow = found.stream().filter(r -> fine.equals(r.get("id"))).findFirst().orElseThrow();
+        assertThat(fineRow).containsEntry("status", "PUBLISHED").containsEntry("lowStock", false);
+
+        assertThat(overview(manager, "search", tag, "status", "DRAFT")).extracting(r -> r.get("id")).containsExactly(low);
+        assertThat(overview(manager, "search", tag, "status", "PUBLISHED")).extracting(r -> r.get("id")).containsExactly(fine);
+        assertThat(overview(manager, "search", tag, "lowStock", "true")).extracting(r -> r.get("id")).containsExactly(low);
+        assertThat(overview(manager, "search", (String) lowRow.get("sku"))).extracting(r -> r.get("id")).contains(low);
+        // A search is text, not a pattern: wildcard characters match nothing special.
+        assertThat(overview(manager, "search", "%%%_" + tag)).isEmpty();
+        call(manager, HttpMethod.PATCH, "/api/admin/catalog/products/" + fine + "/archive", null).expectStatus().isOk();
+        assertThat(overview(manager, "search", tag, "status", "ARCHIVED")).extracting(r -> r.get("id")).containsExactly(fine);
+
+        overviewCall(manager, "status", "bogus").expectStatus().isBadRequest();
+        overviewCall(manager, "size", "400").expectStatus().isBadRequest();
+        overviewCall(manager, "page", "-1").expectStatus().isBadRequest();
+    }
+
+    @Test
+    void thePublicProductPageOnlyEverSeesPublishedSizesOfTheFamily() {
+        var manager = withRole("manager", "CATALOG_MANAGER");
+        var tag = UUID.randomUUID().toString().substring(0, 8);
+        var five = draft(manager, "Sizeable Bat " + tag, "Size 5", 3);
+        @SuppressWarnings("unchecked") var six = (String) ((Map<String, Object>) json(call(manager, HttpMethod.POST, "/api/admin/catalog/products/" + five + "/variants",
+            Map.of("variantLabel", "Size 6", "mrp", 1600, "sellingPrice", 1399, "startingStock", 3)).expectStatus().isCreated()).get("product")).get("id");
+
+        assertThat(jsonList(web.get().uri("/api/catalog/products/" + five + "/variants").exchange().expectStatus().isOk())).isEmpty(); // nothing published yet
+        call(manager, HttpMethod.PATCH, "/api/admin/catalog/products/" + five + "/publish", null).expectStatus().isOk();
+        var onlyFive = jsonList(web.get().uri("/api/catalog/products/" + five + "/variants").exchange().expectStatus().isOk());
+        assertThat(onlyFive).extracting(v -> v.get("label")).containsExactly("Size 5");             // the draft sibling is not shown
+        assertThat(jsonList(web.get().uri("/api/catalog/products/" + six + "/variants").exchange().expectStatus().isOk())).isEmpty(); // a draft page lists nothing
+        call(manager, HttpMethod.PATCH, "/api/admin/catalog/products/" + six + "/publish", null).expectStatus().isOk();
+        var both = jsonList(web.get().uri("/api/catalog/products/" + six + "/variants").exchange().expectStatus().isOk());
+        assertThat(both).extracting(v -> v.get("label")).containsExactly("Size 5", "Size 6");
+        assertThat(both).extracting(v -> v.get("productId")).containsExactly(five, six);
+    }
 }

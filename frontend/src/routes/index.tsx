@@ -50,6 +50,8 @@ import AdminVenuesPage from '@/features/admin/AdminVenuesPage';
 import AdminSportsPage from '@/features/admin/AdminSportsPage';
 import AdminCatalogManagersPage from '@/features/admin/AdminCatalogManagersPage';
 import RefusedMessagesPage from '@/features/admin/RefusedMessagesPage';
+import StaffProductsPage from '@/features/staff-products/StaffProductsPage';
+import ProductWizardPage from '@/features/staff-products/ProductWizardPage';
 
 const router = createBrowserRouter([
   // Internal, business-facing area: its own layout (no storefront chrome). Access is enforced by the backend (ADMIN role) on every request.
@@ -98,6 +100,10 @@ const router = createBrowserRouter([
       { path: '/admin/sports', element: <AdminSportsPage /> },
       { path: '/admin/catalog-managers', element: <AdminCatalogManagersPage /> },
       { path: '/admin/refused-messages', element: <RefusedMessagesPage /> },
+      // Product management for administrators and catalog managers; the backend enforces the role on every request.
+      { path: '/staff/products', element: <StaffProductsPage /> },
+      { path: '/staff/products/new', element: <ProductWizardPage /> },
+      { path: '/staff/products/:id/edit', element: <ProductWizardPage /> },
       { path: '/support/:ref?', element: <MyCasesPage /> },
       { path: '/orders', element: <OrdersPage /> },
       { path: '/orders/:id', element: <OrderDetailPage /> },

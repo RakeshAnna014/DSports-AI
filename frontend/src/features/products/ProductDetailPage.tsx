@@ -36,6 +36,7 @@ import ScenarioRecommendations from '@/components/products/ScenarioRecommendatio
 import {
   useProductDetail,
   useProductAttributes,
+  useProductVariants,
   useProducts,
   usePrices,
   useInventory,
@@ -79,6 +80,7 @@ const ProductDetailPage = () => {
   useEffect(() => {
     if (product?.id) viewProduct(product.id);
   }, [product?.id, viewProduct]);
+  const { data: variants = [] } = useProductVariants(id ?? '');
   const { data: prices = [] } = usePrices(id);
   const { data: inventory = [] } = useInventory(id);
   const { data: brands = [] } = useBrands();
@@ -250,6 +252,18 @@ const ProductDetailPage = () => {
               variant="outlined"
               sx={{ mt: 1 }}
             />
+          )}
+
+          {variants.length > 1 && (
+            <Box sx={{ mt: 2 }} data-testid="variant-selector" role="group" aria-label="Choose a version">
+              <Typography variant="body2" color="text.secondary" gutterBottom>Choose a version</Typography>
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                {variants.map((v) => (
+                  <Chip key={v.productId} label={v.label} clickable color={v.productId === id ? 'primary' : 'default'} variant={v.productId === id ? 'filled' : 'outlined'}
+                    aria-pressed={v.productId === id} data-testid="variant-option" onClick={() => v.productId !== id && navigate(`/products/${v.productId}`)} />
+                ))}
+              </Stack>
+            </Box>
           )}
 
           <Box sx={{ mt: 3, mb: 2 }}>

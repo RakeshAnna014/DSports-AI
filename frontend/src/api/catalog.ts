@@ -33,6 +33,10 @@ export const catalogApi = {
   getProduct: (id: string) =>
     apiClient.get<ProductDetail>(`/catalog/products/${id}`).then((r) => r.data),
 
+  /** The other sizes, weights or colours of a published product (empty when it has none). */
+  getVariants: (id: string) =>
+    apiClient.get<{ productId: string; label: string; sku: string }[]>(`/catalog/products/${id}/variants`).then((r) => r.data),
+
   getSports: () =>
     apiClient.get<Sport[]>('/catalog/sports').then((r) => r.data),
 

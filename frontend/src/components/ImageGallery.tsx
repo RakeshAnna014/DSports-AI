@@ -35,7 +35,7 @@ const ImageGallery = ({ productName, images = [] }: ImageGalleryProps) => {
               onClick={() => setActive(index)} onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActive(index); } }}
               sx={{ width: 76, flexShrink: 0, cursor: 'pointer', borderRadius: 2, overflow: 'hidden', border: '2px solid', borderColor: index === active ? 'primary.main' : colors.line,
                 opacity: index === active ? 1 : 0.7, transition: 'opacity .2s, border-color .2s', '&:hover, &:focus-visible': { opacity: 1, outline: 'none', borderColor: 'primary.light' } }}>
-              <ProductImage src={url} alt={`${productName} thumbnail ${index + 1}`} />
+              <ProductImage src={url} alt={`${productName} thumbnail ${index + 1}`} size="thumb" />
             </Box>
           ))}
         </Box>

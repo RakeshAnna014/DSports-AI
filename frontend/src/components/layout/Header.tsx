@@ -7,6 +7,7 @@ import NotificationCenter from '@/features/notifications/NotificationCenter';
 import { isBuyer } from '@/api/sourcing';
 import { isPlanner } from '@/api/planning';
 import { isAdmin, isGroundOwner } from '@/api/venues';
+import { isCatalogStaff } from '@/api/staffProducts';
 import { useAuthStore } from '@/store/authStore';
 import { useCartStore } from '@/store/cartStore';
 import { useWishlistStore } from '@/store/wishlistStore';
@@ -71,6 +72,7 @@ const Header = () => {
                 <MenuItem onClick={() => goto('/admin/ground-owners')} data-testid="admin-ground-owners">Ground owners</MenuItem>
                 <MenuItem onClick={() => goto('/admin/venues')} data-testid="admin-venues">Venues</MenuItem>
                 <MenuItem onClick={() => goto('/admin/sports')} data-testid="admin-sports">Sports</MenuItem>
+                <MenuItem onClick={() => goto('/staff/products')} data-testid="admin-products">Products</MenuItem>
                 <MenuItem onClick={() => goto('/admin/catalog-managers')} data-testid="admin-catalog-managers">Catalog managers</MenuItem>
                 <Divider />
                 <MenuItem onClick={() => goto('/inventory-ai')} data-testid="nav-inventory-ai">Inventory AI</MenuItem>
@@ -80,6 +82,9 @@ const Header = () => {
                 <MenuItem onClick={() => goto('/admin/refused-messages')} data-testid="admin-refused-messages">Refused messages</MenuItem>
               </Menu>
             </>
+          )}
+          {!isAdmin(user?.roles) && isCatalogStaff(user?.roles) && (
+            <Button component={NavLink} to="/staff/products" data-testid="nav-staff-products" sx={{ color: '#B8F23C', fontWeight: 700, borderRadius: 2, px: 1.5, whiteSpace: 'nowrap' }}>Manage products</Button>
           )}
           {isBuyer(user?.roles) && (
             <Button component={NavLink} to="/product-intelligence" data-testid="nav-product-intelligence" sx={{ color: '#B8F23C', fontWeight: 700, borderRadius: 2, px: 1.5 }}>Product Intelligence</Button>

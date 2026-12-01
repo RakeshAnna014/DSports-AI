@@ -40,6 +40,14 @@ export const useProductDetail = (id: string) =>
     enabled: !!id,
   });
 
+export const useProductVariants = (id: string) =>
+  useQuery({
+    queryKey: ['product-variants', id],
+    queryFn: () => catalogApi.getVariants(id),
+    enabled: !!id,
+    staleTime: 60_000,
+  });
+
 export const usePrices = (productId?: string) =>
   useQuery({
     queryKey: ['prices', productId],

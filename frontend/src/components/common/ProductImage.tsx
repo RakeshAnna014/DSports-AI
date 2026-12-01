@@ -3,6 +3,7 @@ import { Box, Skeleton } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { useProductImageMap } from '@/hooks/useCatalog';
 import { FALLBACK_IMAGE } from '@/lib/productUtils';
+import { mediaUrl, type MediaSize } from '@/lib/mediaUrl';
 
 interface Props {
   /** The image URL when the caller has it. */
@@ -16,6 +17,8 @@ interface Props {
   /** The box is square by default; pass a different aspect ratio (e.g. 4/3) when needed. */
   aspectRatio?: string;
   eager?: boolean;
+  /** Which size of an uploaded photo this place needs (a small card does not download the large picture). Other addresses are unchanged. */
+  size?: MediaSize;
 }
 
 /**
@@ -23,9 +26,10 @@ interface Props {
  * or fails (never a broken-image icon, never the product name in the picture), alt text, and a console warning in development so
  * a missing asset is noticed and fixed.
  */
-const ProductImage = ({ src, productId, alt, fit = 'contain', sx, aspectRatio = '1 / 1', eager = false }: Props) => {
+const ProductImage = ({ src, productId, alt, fit = 'contain', sx, aspectRatio = '1 / 1', eager = false, size }: Props) => {
   const mapped = useProductImageMap();
-  const wanted = src || (productId ? mapped.get(productId) : undefined) || FALLBACK_IMAGE;
+  const chosen = src || (productId ? mapped.get(productId) : undefined) || FALLBACK_IMAGE;
+  const wanted = (size ? mediaUrl(chosen, size) : chosen) ?? FALLBACK_IMAGE;
   const [url, setUrl] = useState(wanted);
   const [loaded, setLoaded] = useState(false);
 

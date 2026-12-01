@@ -47,7 +47,7 @@ const ProductCard = ({ product, brandName, categoryName, price, inventory, ratin
         '&:hover, &:focus-within': { transform: 'translateY(-4px)', boxShadow: shadows.cardHover, '& img': { transform: 'scale(1.04)' } },
         '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' } }}>
       <Box sx={{ position: 'relative', overflow: 'hidden' }}>
-        <ProductImage src={product.imageUrl} productId={product.id} alt={product.name} />
+        <ProductImage src={product.imageUrl} productId={product.id} alt={product.name} size="card" />
         <Stack direction="row" spacing={0.5} sx={{ position: 'absolute', top: 8, left: 8 }}>
           {discount > 0 && <Chip label={`${discount}% OFF`} size="small" sx={{ bgcolor: 'error.main', color: '#fff', fontWeight: 800, fontSize: '0.7rem' }} />}
           {stock.level === 'low_stock' && <Chip label={stock.label} size="small" color="warning" sx={{ fontWeight: 700, fontSize: '0.7rem' }} />}
