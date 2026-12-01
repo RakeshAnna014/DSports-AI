@@ -150,6 +150,12 @@ class ProductMediaHttpIntegrationTest {
         return json(upload(who, productId, image(900, 600, color, "jpg"), "bat.jpg", "image/jpeg", null, null).expectStatus().isCreated());
     }
 
+    @SuppressWarnings("unchecked")
+    private String publicImageUrl(String productId) {
+        var images = (List<Map<String, Object>>) json(web.get().uri("/api/catalog/products/" + productId).exchange().expectStatus().isOk()).get("images");
+        return images.isEmpty() ? null : (String) images.get(0).get("url");
+    }
+
     private long storedFiles() throws Exception {
         try (Stream<Path> files = Files.walk(MEDIA_DIR)) {
             return files.filter(Files::isRegularFile).count();
@@ -190,9 +196,21 @@ class ProductMediaHttpIntegrationTest {
         assertThat(images).hasSize(1);
         assertThat(images.get(0)).containsEntry("url", "/api/media/" + id + "/full").containsEntry("primary", true);
 
+        // Publishing and editing a product that has photos keeps them, and the public product shows the photo.
+        call(manager, HttpMethod.PATCH, "/api/admin/catalog/products/" + productId + "/publish", null).expectStatus().isOk();
+        assertThat(publicImageUrl(productId)).isEqualTo("/api/media/" + id + "/full");
+        assertThat(jsonList(web.get().uri("/api/catalog/products?size=500").exchange().expectStatus().isOk()).stream()
+            .filter(p -> productId.equals(p.get("id"))).map(p -> p.get("imageUrl")).toList()).containsExactly("/api/media/" + id + "/full");
+        var current = json(call(manager, HttpMethod.GET, "/api/admin/catalog/products/" + productId, null).expectStatus().isOk());
+        var edit = new HashMap<String, Object>(Map.of("sku", current.get("sku"), "name", "Renamed photo bat", "slug", current.get("slug"),
+            "brandId", current.get("brandId"), "categoryId", current.get("categoryId"), "sportId", current.get("sportId")));
+        call(manager, HttpMethod.PUT, "/api/admin/catalog/products/" + productId, edit).expectStatus().isOk();
+        assertThat(publicImageUrl(productId)).isEqualTo("/api/media/" + id + "/full");
+
         // Audited with who and what.
         var history = jsonList(call(manager, HttpMethod.GET, "/api/admin/catalog/products/" + productId + "/history", null).expectStatus().isOk());
-        assertThat(history.get(0)).containsEntry("action", "IMAGE_ADDED").containsEntry("actorId", manager.id().toString());
+        assertThat(history.stream().map(h -> String.valueOf(h.get("action"))).toList()).containsSubsequence("UPDATED", "PUBLISHED", "IMAGE_ADDED");
+        assertThat(history).filteredOn(h -> "IMAGE_ADDED".equals(h.get("action"))).singleElement().satisfies(h -> assertThat(h.get("actorId")).isEqualTo(manager.id().toString()));
     }
 
     @Test

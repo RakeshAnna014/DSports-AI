@@ -205,7 +205,14 @@ public class ProductR2dbcRepositoryAdapter implements ProductRepository {
                 .bind("productId", productId)
                 .then()
                 .thenMany(Flux.fromIterable(imageEntities))
-                .flatMap(imageRepository::save)
+                // An explicit INSERT: the rows were just deleted, and save() on an entity that already has an id issues an UPDATE of a row that no longer exists.
+                .concatMap(image -> databaseClient.sql("INSERT INTO product_images (id, product_id, url, display_order, is_primary) VALUES (:id, :productId, :url, :displayOrder, :primary)")
+                        .bind("id", image.getId())
+                        .bind("productId", image.getProductId())
+                        .bind("url", image.getUrl())
+                        .bind("displayOrder", image.getDisplayOrder())
+                        .bind("primary", image.isPrimary())
+                        .fetch().rowsUpdated())
                 .then();
     }
 
