@@ -27,15 +27,18 @@ public class OutboxHandlers {
     private final CreateShipmentUseCase createShipmentUseCase;
     private final PaymentGateway paymentGateway;
     private final ProcessRefundUseCase processRefundUseCase;
+    private final AiIndexClient aiIndexClient;
 
     public OutboxHandlers(CreateNotificationUseCase createNotificationUseCase,
                           CreateShipmentUseCase createShipmentUseCase,
                           PaymentGateway paymentGateway,
-                          ProcessRefundUseCase processRefundUseCase) {
+                          ProcessRefundUseCase processRefundUseCase,
+                          AiIndexClient aiIndexClient) {
         this.createNotificationUseCase = createNotificationUseCase;
         this.createShipmentUseCase = createShipmentUseCase;
         this.paymentGateway = paymentGateway;
         this.processRefundUseCase = processRefundUseCase;
+        this.aiIndexClient = aiIndexClient;
     }
 
     public Mono<Void> handle(String type, String aggregateId, Map<String, String> payload) {
@@ -46,6 +49,7 @@ public class OutboxHandlers {
                 .flatMap(result -> result.success()
                     ? Mono.<Void>empty()
                     : Mono.<Void>error(new IllegalStateException("Gateway refused void: " + result.message())));
+            case OutboxMessageTypes.REINDEX_PRODUCT -> aiIndexClient.reindexProduct(UUID.fromString(payload.get("productId")));
             case OutboxMessageTypes.PROCESS_REFUND -> processRefundUseCase.execute(UUID.fromString(aggregateId)).then();
             case OutboxMessageTypes.NOTIFY_BOOKING_CONFIRMED -> notify(payload, aggregateId, "BOOKING",
                 NotificationType.BOOKING_CONFIRMED, "Booking Confirmed - " + payload.get("bookingNumber"),

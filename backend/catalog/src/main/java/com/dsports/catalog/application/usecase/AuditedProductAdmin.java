@@ -14,6 +14,9 @@ import com.dsports.catalog.domain.exception.CatalogErrorCode;
 import com.dsports.catalog.application.result.ProductAuditDiff;
 import com.dsports.catalog.application.result.ProductAuditEntry;
 import com.dsports.catalog.application.result.ProductAuditEntry.Action;
+import com.dsports.shared.application.outbox.OutboxMessage;
+import com.dsports.shared.application.outbox.OutboxMessageTypes;
+import com.dsports.shared.application.outbox.OutboxWriter;
 import com.dsports.catalog.application.result.ProductAuditEntry.Change;
 import com.dsports.catalog.application.result.ProductResult;
 import com.dsports.catalog.domain.model.ProductId;
@@ -52,12 +55,13 @@ public class AuditedProductAdmin {
     private final ProductGroupingRepository grouping;
     private final TransactionalOperator tx;
     private final Clock clock;
+    private final OutboxWriter outbox;
 
     public AuditedProductAdmin(CreateProductUseCase create, UpdateProductUseCase update, PublishProductUseCase publish,
                                ArchiveProductUseCase archive, AddImageUseCase addImage, RemoveImageUseCase removeImage,
                                ChangePrimaryImageUseCase changePrimary, ProductAttributesUseCase attributes,
                                GetProductUseCase get, ProductAuditLog audit, ProductGroupingRepository grouping,
-                               TransactionalOperator tx, Clock clock) {
+                               TransactionalOperator tx, Clock clock, OutboxWriter outbox) {
         this.create = create;
         this.update = update;
         this.publish = publish;
@@ -71,6 +75,7 @@ public class AuditedProductAdmin {
         this.grouping = grouping;
         this.tx = tx;
         this.clock = clock;
+        this.outbox = outbox;
     }
 
     public Mono<ProductResult> create(UUID actor, CreateProductCommand command) {
@@ -188,8 +193,15 @@ public class AuditedProductAdmin {
 
     /** Records an action decided elsewhere (the wizard's price and starting stock) with the same actor and clock. */
     public Mono<Void> record(UUID actor, UUID productId, Action action, Map<String, Change> changes) {
-        return audit.record(ProductAuditEntry.of(productId, actor, action, changes, clock.instant()));
+        var now = clock.instant();
+        var recorded = audit.record(ProductAuditEntry.of(productId, actor, action, changes, now));
+        return REINDEXING.contains(action)
+            ? recorded.then(outbox.enqueue(OutboxMessage.of(OutboxMessageTypes.REINDEX_PRODUCT, productId + "@" + now.toEpochMilli(), Map.of("productId", productId.toString()))))
+            : recorded;
     }
+
+    /** Changes that alter what the AI knows about a product (its words, its attributes, or whether it is published): the AI index is told in the same transaction. */
+    private static final java.util.Set<Action> REINDEXING = java.util.EnumSet.of(Action.PUBLISHED, Action.UPDATED, Action.ARCHIVED, Action.ATTRIBUTES_CHANGED);
 
     private Mono<ProductResult> changing(UUID actor, ProductId id, Action action, java.util.function.Supplier<Mono<ProductResult>> change) {
         Function<ProductResult, Mono<ProductResult>> run = before -> change.get().flatMap(after -> {

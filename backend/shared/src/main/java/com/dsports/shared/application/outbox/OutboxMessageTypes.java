@@ -18,6 +18,9 @@ public final class OutboxMessageTypes {
     /** Pays out a refund that was requested by the system itself (a captured payment whose booking could not be honoured). Aggregate id = the refund id. */
     public static final String PROCESS_REFUND = "PROCESS_REFUND";
 
+    /** Tells the AI service to bring its product index in line with the catalog for one product (index it, or drop it when it is no longer published). Aggregate id = "productId@timestamp" so every change is its own message. */
+    public static final String REINDEX_PRODUCT = "REINDEX_PRODUCT";
+
     private OutboxMessageTypes() {
     }
 }

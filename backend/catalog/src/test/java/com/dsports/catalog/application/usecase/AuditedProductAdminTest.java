@@ -43,6 +43,7 @@ class AuditedProductAdminTest {
     private final ProductAuditLog audit = mock(ProductAuditLog.class);
     private final com.dsports.catalog.application.port.ProductGroupingRepository grouping = mock(com.dsports.catalog.application.port.ProductGroupingRepository.class);
     private final TransactionalOperator tx = mock(TransactionalOperator.class);
+    private final com.dsports.shared.application.outbox.OutboxWriter outbox = mock(com.dsports.shared.application.outbox.OutboxWriter.class);
     private AuditedProductAdmin admin;
 
     @BeforeEach
@@ -50,8 +51,9 @@ class AuditedProductAdminTest {
     void setUp() {
         when(tx.transactional(any(Mono.class))).thenAnswer(call -> call.getArgument(0));
         when(audit.record(any())).thenReturn(Mono.empty());
+        when(outbox.enqueue(any())).thenReturn(Mono.empty());
         admin = new AuditedProductAdmin(create, update, publish, archive, mock(AddImageUseCase.class), mock(RemoveImageUseCase.class),
-            mock(ChangePrimaryImageUseCase.class), attributes, get, audit, grouping, tx, Clock.fixed(NOW, ZoneOffset.UTC));
+            mock(ChangePrimaryImageUseCase.class), attributes, get, audit, grouping, tx, Clock.fixed(NOW, ZoneOffset.UTC), outbox);
     }
 
     private static ProductResult product(UUID id, String name, String status) {
@@ -174,5 +176,58 @@ class AuditedProductAdminTest {
         assertThat(entry.action()).isEqualTo(Action.ATTRIBUTES_CHANGED);
         assertThat(entry.changes()).containsOnlyKeys("material", "grade");
         assertThat(entry.changes().get("grade").before()).isNull();
+    }
+
+    private com.dsports.shared.application.outbox.OutboxMessage enqueued() {
+        var captor = ArgumentCaptor.forClass(com.dsports.shared.application.outbox.OutboxMessage.class);
+        verify(outbox).enqueue(captor.capture());
+        return captor.getValue();
+    }
+
+    @Test
+    void publishingEditingAndArchivingTellTheAiIndexInTheSameTransaction() {
+        var id = UUID.randomUUID();
+        when(get.execute(any())).thenReturn(Mono.just(product(id, "Willow Bat", "DRAFT")));
+        when(publish.execute(any())).thenReturn(Mono.just(product(id, "Willow Bat", "ACTIVE")));
+
+        StepVerifier.create(admin.publish(ACTOR, ProductId.fromUUID(id))).expectNextCount(1).verifyComplete();
+
+        var message = enqueued();
+        assertThat(message.type()).isEqualTo(com.dsports.shared.application.outbox.OutboxMessageTypes.REINDEX_PRODUCT);
+        assertThat(message.aggregateId()).isEqualTo(id + "@" + NOW.toEpochMilli());
+        assertThat(message.payload()).containsEntry("productId", id.toString());
+    }
+
+    @Test
+    void archivingTellsTheAiIndexToo() {
+        var id = UUID.randomUUID();
+        when(get.execute(any())).thenReturn(Mono.just(product(id, "Willow Bat", "ACTIVE")));
+        when(archive.execute(any())).thenReturn(Mono.just(product(id, "Willow Bat", "ARCHIVED")));
+
+        StepVerifier.create(admin.archive(ACTOR, ProductId.fromUUID(id))).expectNextCount(1).verifyComplete();
+
+        assertThat(enqueued().payload()).containsEntry("productId", id.toString());
+    }
+
+    @Test
+    void changesTheAiNeverSeesDoNotCreateIndexWork() {
+        var id = UUID.randomUUID();
+        when(create.execute(any())).thenReturn(Mono.just(product(id, "Willow Bat", "DRAFT")));
+
+        StepVerifier.create(admin.create(ACTOR, mock(CreateProductCommand.class))).expectNextCount(1).verifyComplete();
+        StepVerifier.create(admin.record(ACTOR, id, Action.PRICE_CHANGED, Map.of())).verifyComplete();
+        StepVerifier.create(admin.record(ACTOR, id, Action.IMAGE_ADDED, Map.of())).verifyComplete();
+
+        verify(outbox, never()).enqueue(any());
+    }
+
+    @Test
+    void ifTheIndexMessageCannotBeSavedTheChangeFailsToo() {
+        var id = UUID.randomUUID();
+        when(get.execute(any())).thenReturn(Mono.just(product(id, "Willow Bat", "DRAFT")));
+        when(publish.execute(any())).thenReturn(Mono.just(product(id, "Willow Bat", "ACTIVE")));
+        when(outbox.enqueue(any())).thenReturn(Mono.error(new IllegalStateException("outbox down")));
+
+        StepVerifier.create(admin.publish(ACTOR, ProductId.fromUUID(id))).expectError(IllegalStateException.class).verify();
     }
 }

@@ -85,6 +85,10 @@ app:
   catalog:
     default-warehouse-id: ${CATALOG_DEFAULT_WAREHOUSE_ID:00000000-0000-0000-0000-000000009001}   # pre-selected warehouse for the starting stock of new products
     currency: ${CATALOG_CURRENCY:INR}                                                              # currency of the prices set in the product wizard
+  ai-service:                      # the Python AI service; empty URL = not part of this deployment
+    url: ${AI_SERVICE_URL:}
+    internal-secret: ${AI_INTERNAL_SECRET:}   # shared with the AI service, at least 32 characters, never logged
+    timeout: ${AI_SERVICE_TIMEOUT:PT10S}
   media:                           # product photos; see backend/catalog/README.md
     storage: ${MEDIA_STORAGE:local}                         # local = a folder (development), gcs = a Google Cloud Storage bucket (production)
     local-dir: ${MEDIA_LOCAL_DIR:./data/media}

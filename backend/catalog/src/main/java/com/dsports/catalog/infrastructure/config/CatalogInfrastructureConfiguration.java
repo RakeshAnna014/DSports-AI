@@ -241,9 +241,10 @@ public class CatalogInfrastructureConfiguration {
                                                    AddImageUseCase addImage, RemoveImageUseCase removeImage,
                                                    ChangePrimaryImageUseCase changePrimary, ProductAttributesUseCase attributes,
                                                    GetProductUseCase get, ProductAuditLog audit, ProductGroupingRepository grouping,
-                                                   TransactionalOperator transactionalOperator, Clock clock) {
+                                                   TransactionalOperator transactionalOperator, Clock clock,
+                                                   com.dsports.shared.application.outbox.OutboxWriter outboxWriter) {
         return new AuditedProductAdmin(create, update, publish, archive, addImage, removeImage, changePrimary,
-                attributes, get, audit, grouping, transactionalOperator, clock);
+                attributes, get, audit, grouping, transactionalOperator, clock, outboxWriter);
     }
 
     @Bean

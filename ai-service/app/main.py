@@ -9,6 +9,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 
 from app import __version__
 from app.agent.service import ChatService
+from app.api.internal import router as internal_router
 from app.api.routes import router
 from app.config.settings import Settings, get_settings
 from app.errors import install_error_handlers
@@ -83,6 +84,7 @@ def create_app(settings: Settings | None = None, **overrides: Any) -> FastAPI:
     install_request_context(app)
     install_error_handlers(app)
     app.include_router(router)
+    app.include_router(internal_router)
     app.include_router(inventory_router)
     app.include_router(engineering_router)
     app.include_router(support_staff_router)

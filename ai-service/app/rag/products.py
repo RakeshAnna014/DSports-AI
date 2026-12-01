@@ -67,13 +67,7 @@ class ProductIndexer:
         async with pool.acquire() as conn, conn.transaction():
             for (p, text, h), vec in zip(todo, vectors):
                 await conn.execute(
-                    """INSERT INTO product_index (product_id, sku, name, brand, category, sport, attributes, weight_g, search_text,
-                                                  content_hash, embedding, embedding_model, indexed_at)
-                       VALUES ($1::uuid,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11::vector,$12, now())
-                       ON CONFLICT (product_id) DO UPDATE SET sku=EXCLUDED.sku, name=EXCLUDED.name, brand=EXCLUDED.brand,
-                         category=EXCLUDED.category, sport=EXCLUDED.sport, attributes=EXCLUDED.attributes, weight_g=EXCLUDED.weight_g,
-                         search_text=EXCLUDED.search_text, content_hash=EXCLUDED.content_hash, embedding=EXCLUDED.embedding,
-                         embedding_model=EXCLUDED.embedding_model, indexed_at=now()""",
+                    _UPSERT,
                     p.product_id, p.sku, p.name, p.brand, p.category, p.sport, _json(p.attributes), p.weight_g, text, h,
                     to_pgvector(vec), self._embedder.model)
             stale = [pid for pid in existing if pid not in facts]
@@ -83,9 +77,44 @@ class ProductIndexer:
         log.info("product index updated", extra=summary.__dict__)
         return summary
 
+    async def index_one(self, product_id: str) -> str:
+        """Brings the index in line with the catalog for ONE product: returns "indexed", "unchanged" or "removed".
+
+        The catalog is the authority: a product that is not published (a draft, or archived) has no public detail page, so it is
+        dropped from the index. The caller's message only says WHICH product changed, never what it should look like, so a stale or
+        replayed message can neither publish a product nor keep an archived one alive."""
+        p = await self._catalog.detail(product_id)
+        if p is None:
+            await self.remove(product_id)
+            return "removed"
+        text = compose_search_text(p)
+        h = content_hash(text, p.brand or "", p.category or "", p.sport or "", str(p.weight_g), self._embedder.model)
+        old = await self._store.pool.fetchrow(
+            "SELECT content_hash, embedding IS NOT NULL AS has_embedding FROM product_index WHERE product_id = $1::uuid", p.product_id)
+        if old is not None and old["content_hash"] == h and old["has_embedding"]:
+            return "unchanged"
+        (vec,) = await self._embedder.embed_documents([text])
+        await self._store.pool.execute(_UPSERT, p.product_id, p.sku, p.name, p.brand, p.category, p.sport, _json(p.attributes), p.weight_g,
+                                       text, h, to_pgvector(vec), self._embedder.model)
+        log.info("product indexed", extra={"product_id": p.product_id})
+        return "indexed"
+
+    async def remove(self, product_id: str) -> bool:
+        deleted = await self._store.pool.execute("DELETE FROM product_index WHERE product_id = $1::uuid", product_id)
+        return deleted.endswith(" 1")
+
     async def sku_to_id(self) -> dict[str, str]:
         rows = await self._store.pool.fetch("SELECT sku, product_id::text AS id FROM product_index WHERE sku IS NOT NULL")
         return {r["sku"]: r["id"] for r in rows}
+
+
+_UPSERT = """INSERT INTO product_index (product_id, sku, name, brand, category, sport, attributes, weight_g, search_text,
+                                         content_hash, embedding, embedding_model, indexed_at)
+              VALUES ($1::uuid,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11::vector,$12, now())
+              ON CONFLICT (product_id) DO UPDATE SET sku=EXCLUDED.sku, name=EXCLUDED.name, brand=EXCLUDED.brand,
+                category=EXCLUDED.category, sport=EXCLUDED.sport, attributes=EXCLUDED.attributes, weight_g=EXCLUDED.weight_g,
+                search_text=EXCLUDED.search_text, content_hash=EXCLUDED.content_hash, embedding=EXCLUDED.embedding,
+                embedding_model=EXCLUDED.embedding_model, indexed_at=now()"""
 
 
 def _json(value: dict) -> str:

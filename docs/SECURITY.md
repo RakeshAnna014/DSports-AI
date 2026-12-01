@@ -69,3 +69,8 @@ Documents: [threat model](security/THREAT-MODEL.md) (threats, controls, evidence
 
 - H08 (human request lost when no open case): unit tests in `ai-service/tests/support/test_flow_products_returns.py`.
 - Brute force on authentication endpoints: `RateLimitWebFilterTest` (limit, window reset, spoofed `X-Forwarded-For`, per-user ticket limit).
+
+## Product photos and the AI index feed (product management)
+
+- **Photo upload (IMPLEMENTED, VERIFIED by tests):** JPEG/PNG only decided from content, SVG refused, 5 MB, 6000 x 6000 px read from the header before decoding, re-encoded without metadata, random storage keys, read-only delivery with `nosniff`, 60 uploads per user per hour (in memory, per instance), role-checked on the server. See ADR-021. The cloud-storage adapter has been tested against a local fake only, never a real bucket.
+- **Internal index update (IMPLEMENTED, VERIFIED by tests and a live check):** the backend tells the AI service which product changed through `POST /internal/v1/index/products/{id}` with a shared secret (`AI_INTERNAL_SECRET`, at least 32 characters, from the environment, never logged). The endpoint refuses every call when no secret is configured, compares in constant time, is absent from the API description, and accepts no user token. The message names the product only; the AI service re-reads the public catalog to decide whether to index or drop it, so a replayed or forged-by-the-backend message cannot publish or resurrect a product. **Deployment control still required:** no public route to `/internal/**` on the gateway or load balancer (Cloud Run: private ingress or a separate internal service).

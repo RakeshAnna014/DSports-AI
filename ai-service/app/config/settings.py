@@ -149,6 +149,18 @@ class Settings(BaseSettings):
     # --- cost estimation: {"model-name": {"input_per_1m": 0.1, "output_per_1m": 0.4}} in USD; empty => unpriced
     price_table_json: str = Field("{}", validation_alias="AI_PRICE_TABLE_JSON")
 
+    # Shared secret for the internal index-update endpoint called by the DSports backend. Unset = that endpoint refuses every call.
+    internal_secret: SecretStr | None = Field(None, validation_alias="AI_INTERNAL_SECRET")
+
+    @field_validator("internal_secret")
+    @classmethod
+    def _internal_secret_strong(cls, v: SecretStr | None) -> SecretStr | None:
+        if v is not None and not v.get_secret_value():
+            return None                                    # an empty variable means "not configured", not "empty secret"
+        if v is not None and len(v.get_secret_value()) < 32:
+            raise ValueError("AI_INTERNAL_SECRET must be at least 32 characters")
+        return v
+
     @field_validator("jwt_secret")
     @classmethod
     def _jwt_secret_strong(cls, v: SecretStr) -> SecretStr:
