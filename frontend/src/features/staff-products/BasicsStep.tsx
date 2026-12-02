@@ -4,11 +4,14 @@ import { Alert, Box, Button, CircularProgress, InputAdornment, MenuItem, Stack, 
 import { catalogApi } from '@/api/catalog';
 import { staffProductsApi } from '@/api/staffProducts';
 import { friendlyError } from './friendlyError';
+import { buildPrefill, type SourcingFacts } from './sourcingPrefill';
 
 interface Props {
   /** Absent while a new product is being started; present when editing. */
   productId?: string;
   onSaved: (productId: string) => void;
+  /** Facts handed over by an approved sourcing proposal (a new product only). Names, brand, sport, category and specifications; never a price, photo or supplier. */
+  sourcing?: SourcingFacts | null;
 }
 
 interface Form {
@@ -21,7 +24,7 @@ const num = (text: string) => (text.trim() === '' ? NaN : Number(text));
 const splitTags = (text: string) => text.split(',').map((t) => t.trim()).filter(Boolean);
 
 /** Step 1: what the product is and what it costs. Saves a DRAFT (invisible to customers) so nothing is lost between steps. */
-const BasicsStep = ({ productId, onSaved }: Props) => {
+const BasicsStep = ({ productId, onSaved, sourcing }: Props) => {
   const queryClient = useQueryClient();
   const editing = !!productId;
   const [form, setForm] = useState<Form>(EMPTY);
@@ -48,6 +51,15 @@ const BasicsStep = ({ productId, onSaved }: Props) => {
     });
     setFilled(true);
   }, [editing, filled, product.data, price.data, price.isLoading, tags.data, variants.data, productId]);
+
+  // A new product started from a sourcing proposal: fill in the facts once, as soon as the brand, sport and category lists are known.
+  const [prefillNotes, setPrefillNotes] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (editing || !sourcing || prefillNotes !== null || !sports.data || !categories.data || !brands.data) return;
+    const p = buildPrefill(sourcing, { brands: brands.data, sports: sports.data, categories: categories.data });
+    setForm((f) => ({ ...f, name: p.name, description: p.description, brandId: p.brandId, sportId: p.sportId, categoryId: p.categoryId }));
+    setPrefillNotes(p.notes);
+  }, [editing, sourcing, prefillNotes, sports.data, categories.data, brands.data]);
 
   const set = (key: keyof Form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -112,6 +124,12 @@ const BasicsStep = ({ productId, onSaved }: Props) => {
 
   return (
     <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); setTouched(true); if (Object.keys(problems).length === 0) save.mutate(); }} data-testid="basics-step">
+      {sourcing && !editing && (
+        <Alert severity="info" sx={{ mb: 2 }} data-testid="sourcing-banner">
+          Started from the approved sourcing proposal for "{sourcing.name}". Only product facts were copied: no price, stock, photos or supplier details. Please check everything and add the price and photos yourself.
+          {prefillNotes?.map((n) => <Box key={n} component="span" sx={{ display: 'block', mt: 0.5 }}>{n}</Box>)}
+        </Alert>
+      )}
       <Typography variant="h6" gutterBottom>About the product</Typography>
       <Stack spacing={2}>
         <TextField label="Product name" required value={form.name} onChange={set('name')} error={!!show('name')} helperText={show('name') ?? 'For example: Kashmir Willow Cricket Bat'} inputProps={{ maxLength: 200 }} />

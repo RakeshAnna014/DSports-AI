@@ -5,6 +5,8 @@ import { renderWithProviders } from '@/test/render';
 import SourcingApp from './SourcingApp';
 import { sourcingApi, type Compare, type Dashboard, type Opportunity, type OpportunityDetail } from '@/api/sourcing';
 import { useAuthStore } from '@/store/authStore';
+const navigateMock = vi.fn();
+vi.mock('react-router-dom', async (orig) => ({ ...(await orig<typeof import('react-router-dom')>()), useNavigate: () => navigateMock }));
 
 vi.mock('@/api/sourcing', async (orig) => {
   const real = await orig<typeof import('@/api/sourcing')>();
@@ -137,6 +139,53 @@ describe('Product & Supplier Intelligence', () => {
     const items = screen.getAllByTestId('readiness-item');
     expect(items[0]).toHaveTextContent('✔ Brand');
     expect(items[1]).toHaveTextContent('✖ Product image with its source — No usable image is recorded.');
+  });
+
+  describe('creating a catalogue draft from an approved proposal', () => {
+    const APPROVED = { ...OPP, status: 'APPROVED_FOR_ONBOARDING' as const, record_kind: 'PRODUCT_CANDIDATE' as const, description: 'Attacking racquet' };
+    const open = async (detail: OpportunityDetail) => {
+      const user = userEvent.setup();
+      vi.mocked(sourcingApi.opportunity).mockResolvedValue(detail);
+      mount('/product-intelligence?tab=opportunities&opp=o1');
+      await tab(user, 'decisions');
+      return user;
+    };
+
+    it('opens the wizard with product facts only (no price, supplier or picture) for product staff', async () => {
+      asRoles('ADMIN');
+      const user = await open(DETAIL({ opportunity: { ...APPROVED, selling_price: 4999, margin: 0.4, image_url: 'https://supplier.example/x.jpg' }, is_fixture: false, specifications: { Weight: '85 g' } }));
+      await user.click(await screen.findByTestId('create-product-draft'));
+      expect(navigateMock).toHaveBeenCalledTimes(1);
+      const [path, options] = navigateMock.mock.calls[0];
+      expect(path).toBe('/staff/products/new');
+      expect(options.state.sourcing).toEqual({ opportunityId: 'o1', name: 'DEMO Carbon Racket', brand: 'DemoBrand', model: 'D1', sport: 'Badminton', category: 'Rackets', description: 'Attacking racquet', specifications: { Weight: '85 g' } });
+      expect(JSON.stringify(options.state)).not.toMatch(/4999|margin|supplier\.example|image|price|quote/i);
+    });
+
+    it('is not offered for a demonstration record, with the reason', async () => {
+      asRoles('ADMIN');
+      await open(DETAIL({ opportunity: APPROVED, is_fixture: true }));
+      expect(await screen.findByTestId('create-draft-box')).toHaveTextContent('demonstration record');
+      expect(screen.queryByTestId('create-product-draft')).toBeNull();
+    });
+
+    it('is left to product staff when a buyer without that role is looking', async () => {
+      asRoles('PROCUREMENT_BUYER');
+      await open(DETAIL({ opportunity: APPROVED, is_fixture: false }));
+      expect(await screen.findByTestId('create-draft-box')).toHaveTextContent('catalog manager or administrator');
+      expect(screen.queryByTestId('create-product-draft')).toBeNull();
+    });
+
+    it('is not offered before the product is approved for sourcing preparation, or for a demand gap', async () => {
+      asRoles('ADMIN');
+      await open(DETAIL({ opportunity: { ...APPROVED, status: 'APPROVED_OPPORTUNITY' }, is_fixture: false }));
+      await screen.findByTestId('readiness-summary');
+      expect(screen.queryByTestId('create-draft-box')).toBeNull();
+      cleanup();
+      await open(DETAIL({ opportunity: { ...APPROVED, record_kind: 'DEMAND_GAP' }, is_fixture: false }));
+      await screen.findByTestId('readiness-summary');
+      expect(screen.queryByTestId('create-draft-box')).toBeNull();
+    });
   });
 
   it('hides demo and test data until asked, and sends the toggle to the service', async () => {

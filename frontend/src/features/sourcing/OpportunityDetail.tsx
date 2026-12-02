@@ -3,7 +3,7 @@ import { useState } from 'react';
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Link, MenuItem, Paper, Skeleton, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { sourcingApi, sourcingError, type OpportunityDetail as Detail, type OppStatus, type Provenance } from '@/api/sourcing';
 import { KindChip, ProvenanceChip, RiskChip, StageChip, StatusChip, day, pretty, when } from './parts';
@@ -11,6 +11,8 @@ import { CostBreakdown, ProductWorkflow, ScoreBars } from './visuals';
 import ComparePanel from './ComparePanel';
 import ImageGallery from './ImageGallery';
 import QuoteDialog from './QuoteDialog';
+import { isCatalogStaff } from '@/api/staffProducts';
+import { useAuthStore } from '@/store/authStore';
 
 const REASON: OppStatus[] = ['REJECTED', 'ON_HOLD', 'NEEDS_MORE_EVIDENCE'];
 const APPROVALS: OppStatus[] = ['APPROVED_OPPORTUNITY', 'APPROVED_FOR_ONBOARDING'];
@@ -75,6 +77,9 @@ const FIN_LABEL: Record<string, string> = { QUOTED: 'Quoted (from a supplier quo
 
 const OpportunityDetail = ({ id, onBack }: { id: string; onBack: () => void }) => {
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  // Making the catalogue draft is a catalogue action: only product staff may (the server checks it again on every call).
+  const canCreateDraft = isCatalogStaff(useAuthStore((st) => st.user?.roles));
   const q = useQuery({ queryKey: ['src', 'opp', id], queryFn: () => sourcingApi.opportunity(id), retry: false });
   const [tab, setTab] = useState('overview');
   const [quoteOpen, setQuoteOpen] = useState(false);
@@ -291,6 +296,19 @@ const OpportunityDetail = ({ id, onBack }: { id: string; onBack: () => void }) =
                 <Button size="small" variant="contained" disabled={!proposalQuote || !Number(proposalQty) || proposal.isPending} onClick={() => proposal.mutate()} data-testid="proposal-create">Prepare proposal</Button>
               </Stack>
             ) : <Typography variant="body2" color="text.secondary">A proposal can be prepared once the product is approved for sourcing preparation. Approving never publishes anything.</Typography>}
+            {o.status === 'APPROVED_FOR_ONBOARDING' && o.record_kind === 'PRODUCT_CANDIDATE' && (
+              <Box sx={{ mt: 1.5 }} data-testid="create-draft-box">
+                {d.is_fixture ? <Typography variant="body2" color="text.secondary">This is a demonstration record, so a catalogue draft cannot be made from it.</Typography>
+                  : !canCreateDraft ? <Typography variant="body2" color="text.secondary">A catalog manager or administrator creates the catalogue draft. Ask them to open this product.</Typography>
+                  : (
+                    <>
+                      <Button size="small" variant="outlined" data-testid="create-product-draft"
+                        onClick={() => navigate('/staff/products/new', { state: { sourcing: { opportunityId: o.id, name: o.name, brand: o.brand, model: o.model, sport: o.sport, category: o.category, description: o.description, specifications: d.specifications } } })}>Create product draft</Button>
+                      <Typography variant="caption" color="text.secondary" display="block">Opens the product wizard with the product facts filled in (no price, photos or supplier details). It is saved as a draft; nothing is published or priced.</Typography>
+                    </>
+                  )}
+              </Box>
+            )}
             {proposal.isError && <Alert severity="warning" sx={{ mt: 1 }}>{sourcingError(proposal.error)}</Alert>}
           </Section>
           <Section id="opp-history" title="Notes and decision history">

@@ -1,6 +1,6 @@
 import { Box, Button, Step, StepButton, Stepper, Typography } from '@mui/material';
 import { Inventory2 } from '@mui/icons-material';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { EmptyState } from '@/components/common/States';
 import { isCatalogStaff } from '@/api/staffProducts';
 import { useAuthStore } from '@/store/authStore';
@@ -8,6 +8,7 @@ import BasicsStep from './BasicsStep';
 import PhotosStep from './PhotosStep';
 import PreviewStep from './PreviewStep';
 import VariantsStep from './VariantsStep';
+import { readSourcingState } from './sourcingPrefill';
 
 const STEPS = ['About the product', 'Sizes and colours', 'Photos', 'Preview and publish'];
 
@@ -19,6 +20,7 @@ const ProductWizardPage = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const { user, isAuthenticated } = useAuthStore();
 
   if (!(isAuthenticated && isCatalogStaff(user?.roles))) {
@@ -41,7 +43,7 @@ const ProductWizardPage = () => {
         ))}
       </Stepper>
 
-      {step === 0 && <BasicsStep productId={id} onSaved={(saved) => navigate(`/staff/products/${saved}/edit?step=1`)} />}
+      {step === 0 && <BasicsStep productId={id} sourcing={id ? null : readSourcingState(location.state)} onSaved={(saved) => navigate(`/staff/products/${saved}/edit?step=1`)} />}
       {id && step === 1 && <VariantsStep productId={id} />}
       {id && step === 2 && <PhotosStep productId={id} />}
       {id && step === 3 && <PreviewStep productId={id} />}

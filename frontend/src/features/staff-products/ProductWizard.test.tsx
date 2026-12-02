@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render } from '@testing-library/react';
 import { pick, renderWithProviders } from '@/test/render';
 import { apiError } from '@/test/venueFixtures';
 import ProductWizardPage from './ProductWizardPage';
@@ -134,6 +136,57 @@ describe('the product wizard', () => {
     expect(api.update).toHaveBeenCalledWith('p-1', expect.objectContaining({ name: 'Willow Bat', slug: 'willow-bat' }));
     expect(api.replaceTags).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/staff/products/p-1/edit?step=1');
+  });
+});
+
+describe('starting from an approved sourcing proposal', () => {
+  const fromSourcing = (sourcing: unknown) => render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[{ pathname: '/staff/products/new', state: { sourcing } }]}>
+        <Routes><Route path="/staff/products/new" element={<ProductWizardPage />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+  const SOURCING = { opportunityId: 'o-1', name: 'Victor Thruster K 12', brand: 'SG', sport: 'Cricket', category: 'Bat', model: 'TK-12', description: 'Attacking bat', specifications: { Weight: '1.2 kg' }, price: 4999, image_url: 'https://supplier.example/x.jpg' };
+
+  it('fills in the facts once, says where they came from, and leaves price, stock and photos to the person', async () => {
+    fromSourcing(SOURCING);
+    expect(await screen.findByTestId('sourcing-banner')).toHaveTextContent('approved sourcing proposal for "Victor Thruster K 12"');
+    expect(screen.getByTestId('sourcing-banner')).toHaveTextContent('no price, stock, photos or supplier details');
+    await waitFor(() => expect(screen.getByLabelText(/product name/i)).toHaveValue('Victor Thruster K 12'));
+    const description = (screen.getByLabelText(/^Description/i) as HTMLTextAreaElement).value;
+    expect(description.split(/\r?\n/).filter(Boolean)).toEqual(['Attacking bat', 'Model: TK-12', 'Specifications', 'Weight: 1.2 kg']);
+    expect(screen.getByLabelText(/selling price/i)).toHaveValue('');
+    expect(screen.getByLabelText(/^MRP/i)).toHaveValue('');
+    expect(screen.getByLabelText(/how many do you have/i)).toHaveValue('0');
+    expect(screen.queryByText(/supplier\.example/)).toBeNull();
+  });
+
+  it('says what could not be matched, such as a brand the catalogue does not have', async () => {
+    fromSourcing({ ...SOURCING, brand: 'Unknown Co' });
+    await screen.findByTestId('sourcing-banner');
+    await waitFor(() => expect(screen.getByTestId('sourcing-banner')).toHaveTextContent('"Unknown Co" is not in the catalogue yet'));
+  });
+
+  it('saves a draft from the prefilled facts only after the person adds the price and stock', async () => {
+    const user = userEvent.setup();
+    api.createDraft.mockResolvedValue({ product: product({ id: 'p-7' }), price: {} as never, startingStock: 4, warehouseId: 'w' });
+    fromSourcing(SOURCING);
+    await waitFor(() => expect(screen.getByLabelText(/product name/i)).toHaveValue('Victor Thruster K 12'));
+    await user.click(screen.getByTestId('save-basics'));
+    expect(await screen.findByText('Enter the selling price (more than zero).')).toBeInTheDocument();
+    expect(api.createDraft).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText(/selling price/i), '4499');
+    await user.type(screen.getByLabelText(/^MRP/i), '4999');
+    await user.clear(screen.getByLabelText(/how many do you have/i));
+    await user.type(screen.getByLabelText(/how many do you have/i), '4');
+    await user.click(screen.getByTestId('save-basics'));
+    await waitFor(() => expect(api.createDraft).toHaveBeenCalledWith(expect.objectContaining({ name: 'Victor Thruster K 12', sportId: 's-1', categoryId: 'c-1', brandId: 'b-1', mrp: 4999, sellingPrice: 4499, startingStock: 4 })));
+  });
+
+  it('ignores a malformed hand-over and shows an ordinary blank form', async () => {
+    fromSourcing({ name: 'No id' });
+    expect(await screen.findByTestId('basics-step')).toBeInTheDocument();
+    expect(screen.queryByTestId('sourcing-banner')).toBeNull();
   });
 });
 
