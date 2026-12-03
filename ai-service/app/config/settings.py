@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     log_level: str = Field("INFO", validation_alias="AI_LOG_LEVEL")
 
     # --- authentication: the same HS256 secret the DSports backend signs with (read-only use)
-    jwt_secret: SecretStr = Field(validation_alias="JWT_SECRET")
+    jwt_secret: SecretStr = Field(SecretStr(""), validation_alias="JWT_SECRET")   # required unless JWT_JWKS_URL is set (RS256 mode has no shared secret)
     customer_hash_key: SecretStr = Field(validation_alias="AI_CUSTOMER_HASH_KEY")
     # Access tokens carry an issuer and an audience (the Java backend sets both); a token minted for anything else is refused even if the signature is valid.
     # Prometheus scraping outside local development: an administrator token, or this static scrape token (compared in constant time).
@@ -167,8 +167,8 @@ class Settings(BaseSettings):
     @field_validator("jwt_secret")
     @classmethod
     def _jwt_secret_strong(cls, v: SecretStr) -> SecretStr:
-        # Same rule as the Java JwtTokenProvider: at least 256 bits of raw UTF-8 bytes.
-        if len(v.get_secret_value().encode("utf-8")) < 32:
+        # Same rule as the Java JwtTokenProvider: at least 256 bits of raw UTF-8 bytes. An empty value is allowed here and rejected below unless JWKS mode is on.
+        if v.get_secret_value() and len(v.get_secret_value().encode("utf-8")) < 32:
             raise ValueError("JWT_SECRET must be at least 32 bytes (256 bits)")
         return v
 
@@ -178,6 +178,12 @@ class Settings(BaseSettings):
         if len(v.get_secret_value().encode("utf-8")) < 16:
             raise ValueError("AI_CUSTOMER_HASH_KEY must be at least 16 bytes")
         return v
+
+    @model_validator(mode="after")
+    def _a_verification_key_source_is_configured(self) -> "Settings":
+        if not self.jwt_jwks_url and not self.jwt_secret.get_secret_value():
+            raise ValueError("Set JWT_SECRET (shared-secret mode) or JWT_JWKS_URL (RS256 mode)")
+        return self
 
     @model_validator(mode="after")
     def _chunk_overlap_smaller_than_chunk(self) -> "Settings":

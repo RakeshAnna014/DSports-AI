@@ -110,3 +110,16 @@ def test_an_unreachable_key_set_fails_closed_as_a_401(monkeypatch):
     with pytest.raises(ApiException) as e:
         auth.verify_token(_rs(private), make_settings(JWT_JWKS_URL=URL))
     assert e.value.status == 401
+
+
+def test_the_service_needs_either_a_secret_or_a_jwks_address(monkeypatch):
+    import pytest
+    from pydantic import ValidationError
+    from app.config.settings import Settings
+    monkeypatch.delenv("JWT_SECRET", raising=False)
+    monkeypatch.delenv("JWT_JWKS_URL", raising=False)
+    monkeypatch.setenv("AI_CUSTOMER_HASH_KEY", "k" * 32)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+    monkeypatch.setenv("JWT_JWKS_URL", "http://backend:8080/.well-known/jwks.json")
+    assert Settings(_env_file=None).jwt_jwks_url

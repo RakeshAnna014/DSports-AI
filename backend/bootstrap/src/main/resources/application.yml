@@ -112,7 +112,9 @@ app:
   support:
     business-zone: ${SUPPORT_BUSINESS_ZONE:UTC}   # zone in which a calendar day is counted for support date filters and reports; UTC until the business agrees one
   jwt:
-    secret: ${JWT_SECRET}
+    algorithm: ${JWT_ALGORITHM:HS256}                          # HS256 (shared secret, local default) or RS256 (private key; the AI service verifies through /.well-known/jwks.json)
+    secret: ${JWT_SECRET:}                                     # required for HS256; ignored for RS256
+    private-key-pem: ${JWT_PRIVATE_KEY_PEM:}                   # required for RS256: PKCS#8 PEM from the secret store, never in the repository
     issuer: ${JWT_ISSUER:dsports}
     audience: ${JWT_AUDIENCE:dsports-api}
     access-token-expiration: 15m
@@ -121,3 +123,15 @@ app:
 logging:
   pattern:
     level: "%5p [%X{correlationId}]"
+
+payment:
+  gateway: ${PAYMENT_GATEWAY:mock}                             # mock (local default) or razorpay (test or live keys decide which)
+  razorpay:
+    base-url: ${RAZORPAY_BASE_URL:https://api.razorpay.com}
+    key-id: ${RAZORPAY_KEY_ID:}
+    key-secret: ${RAZORPAY_KEY_SECRET:}
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+
+notification:
+  provider: ${NOTIFICATION_PROVIDER:mock}                      # mock or console; a real e-mail/SMS vendor is not chosen yet
+
