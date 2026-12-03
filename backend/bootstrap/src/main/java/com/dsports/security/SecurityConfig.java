@@ -52,8 +52,8 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, "/api/v1/reviews/product/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/venues", "/api/v1/venues/**").permitAll()
                         // Cricket: the only public routes (a started match's scorecard and its analytics, a player's career statistics, and the live list). Anything else under /api/v1/matches (setup, scoring, "my matches") needs a sign-in.
-                        .pathMatchers(HttpMethod.GET, "/api/v1/matches/*/scorecard", "/api/v1/matches/*/analytics", "/api/v1/players/*/stats").permitAll()
-                        .pathMatchers(HttpMethod.GET, "/api/v1/public/matches/live").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/v1/matches/*/scorecard", "/api/v1/matches/*/analytics", "/api/v1/matches/*/summary-facts", "/api/v1/players/*/stats").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/v1/public/matches/live", "/api/v1/public/players").permitAll()
                         // Tournaments: reading a tournament, its fixtures, table, leaderboards and awards is public (names and figures only). "My tournaments" and every change need a sign-in.
                         .pathMatchers(HttpMethod.GET, "/api/v1/tournaments/mine").authenticated()
                         .pathMatchers(HttpMethod.GET, "/api/v1/tournaments", "/api/v1/tournaments/*", "/api/v1/tournaments/*/fixtures", "/api/v1/tournaments/*/table", "/api/v1/tournaments/*/leaderboards", "/api/v1/tournaments/*/awards").permitAll()

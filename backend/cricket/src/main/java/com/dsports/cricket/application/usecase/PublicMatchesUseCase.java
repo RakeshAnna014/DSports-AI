@@ -5,6 +5,7 @@ import com.dsports.cricket.application.port.PlayerRepository;
 import com.dsports.cricket.application.port.ScoringStore;
 import com.dsports.cricket.application.port.TeamRepository;
 import com.dsports.cricket.application.result.PublicMatchSummary;
+import com.dsports.cricket.application.result.MatchSummaryFacts;
 import com.dsports.cricket.application.result.PublicAnalytics;
 import com.dsports.cricket.application.result.PublicScorecard;
 import com.dsports.cricket.domain.exception.CricketDomainException;
@@ -79,6 +80,11 @@ public class PublicMatchesUseCase {
                 var analytics = MatchAnalytics.of(MatchSetup.from(s.match()), t.getT2(), t.getT3(), t.getT1().player(), t.getT1().team());
                 return new PublicAnalytics(s.seq(), analytics.innings(), analytics.commentary(), analytics.shots());
             }));
+    }
+
+    /** The facts of a started match (result, top performers, best partnership, turning-point over): the only things the assistant may say about it. */
+    public Mono<MatchSummaryFacts> summaryFacts(UUID matchId) {
+        return Mono.zip(scorecard(matchId), analytics(matchId)).map(t -> MatchSummaryFacts.of(t.getT1(), t.getT2()));
     }
 
     /** Started matches that are being played now, most recently scored first, optionally in one city (any letter case). */

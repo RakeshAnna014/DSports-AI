@@ -1,6 +1,7 @@
 package com.dsports.cricket.interfaces;
 
 import com.dsports.cricket.application.result.PublicMatchSummary;
+import com.dsports.cricket.application.result.MatchSummaryFacts;
 import com.dsports.cricket.application.result.PublicAnalytics;
 import com.dsports.cricket.application.result.PublicScorecard;
 import com.dsports.cricket.application.usecase.PublicMatchesUseCase;
@@ -71,6 +72,13 @@ public class PublicMatchController {
             }
             return ResponseEntity.ok().eTag(etag).cacheControl(REVALIDATE).body(result);
         });
+    }
+
+    @GetMapping("/matches/{matchId}/summary-facts")
+    @Operation(summary = "The facts of a started match (no sign-in)", description = "The result, each innings, the top batters and bowlers, the biggest partnership and the turning-point over, worked out in code from the scorecard "
+        + "and analytics. These are the only things the assistant may say about a match. Names and numbers only. A match that has not started is 404, the same as one that does not exist.")
+    public Mono<ResponseEntity<MatchSummaryFacts>> summaryFacts(@PathVariable UUID matchId) {
+        return publicMatches.summaryFacts(matchId).map(facts -> ResponseEntity.ok().cacheControl(REVALIDATE).body(facts));
     }
 
     @GetMapping("/public/matches/live")

@@ -183,4 +183,14 @@ public class CricketModuleConfig {
             @org.springframework.beans.factory.annotation.Value("${app.cricket.scorer-invite.ttl:PT48H}") java.time.Duration ttl) {
         return new com.dsports.cricket.application.usecase.ScorerInviteUseCase(scorerInviteRepository, matchRepository, teamRepository, transactionRunner, clock, ttl);
     }
+
+    @Bean
+    public com.dsports.cricket.application.port.PlayInsightsPort playInsightsPort(DatabaseClient databaseClient) {
+        return new com.dsports.cricket.infrastructure.persistence.PlayInsightsR2dbcAdapter(databaseClient);
+    }
+
+    @Bean
+    public com.dsports.cricket.application.usecase.PlayInsightsUseCase playInsightsUseCase(com.dsports.cricket.application.port.PlayInsightsPort playInsightsPort, TeamRepository teamRepository, ScoringStore scoringStore) {
+        return new com.dsports.cricket.application.usecase.PlayInsightsUseCase(playInsightsPort, teamRepository, scoringStore);
+    }
 }
