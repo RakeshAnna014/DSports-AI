@@ -1,0 +1,23 @@
+# Staging: every merge to main is deployed to the staging environment, after the same checks as a pull request have passed on that commit.
+# Skipped entirely until the repository variable DEPLOY_ENABLED is 'true' in the staging environment (see docs/runbook/launch-readiness.md).
+name: deploy-staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false      # never abandon a roll-out half way
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  staging:
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: staging
+      image_tag: ${{ github.sha }}

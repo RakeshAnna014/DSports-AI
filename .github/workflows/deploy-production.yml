@@ -1,0 +1,22 @@
+# Production: a version tag (v1.2.3) deploys that exact commit. The GitHub environment "production" must be configured with required reviewers,
+# so a person approves every production roll-out. Skipped until DEPLOY_ENABLED is 'true' in that environment (see docs/runbook/launch-readiness.md).
+name: deploy-production
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  production:
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: production
+      image_tag: ${{ github.ref_name }}
