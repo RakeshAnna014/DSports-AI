@@ -103,11 +103,19 @@ public class IdentityInfrastructureConfiguration {
 
     @Bean
     public JwtTokenProvider jwtTokenProvider(
-            @Value("${app.jwt.secret}") String secret,
+            @Value("${app.jwt.secret:}") String secret,
             @Value("${app.jwt.access-token-expiration:15m}") Duration accessTokenExpiration,
             @Value("${app.jwt.refresh-token-expiration:7d}") Duration refreshTokenExpiration,
             @Value("${app.jwt.issuer:dsports}") String issuer,
-            @Value("${app.jwt.audience:dsports-api}") String audience) {
+            @Value("${app.jwt.audience:dsports-api}") String audience,
+            @Value("${app.jwt.algorithm:HS256}") String algorithm,
+            @Value("${app.jwt.private-key-pem:}") String privateKeyPem) {
+        if ("RS256".equalsIgnoreCase(algorithm)) {
+            return JwtTokenProvider.rsa(com.dsports.identity.infrastructure.security.RsaKeys.privateKeyFromPem(privateKeyPem), accessTokenExpiration, refreshTokenExpiration, issuer, audience);
+        }
+        if (!"HS256".equalsIgnoreCase(algorithm)) {
+            throw new IllegalStateException("app.jwt.algorithm must be HS256 (shared secret, the default) or RS256 (private key; the public key is published at /.well-known/jwks.json)");
+        }
         return new JwtTokenProvider(secret, accessTokenExpiration, refreshTokenExpiration, issuer, audience);
     }
 

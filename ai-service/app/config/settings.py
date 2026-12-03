@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # Access tokens carry an issuer and an audience (the Java backend sets both); a token minted for anything else is refused even if the signature is valid.
     # Prometheus scraping outside local development: an administrator token, or this static scrape token (compared in constant time).
     metrics_token: SecretStr | None = Field(None, validation_alias="AI_METRICS_TOKEN")
+    # RS256: when set, access tokens are verified with the backend's public keys fetched from this JWKS address (e.g. http://backend:8080/.well-known/jwks.json) and ONLY RS256 is accepted;
+    # when empty the shared-secret HMAC mode above is used and only HMAC is accepted. The two modes are never mixed, so an HMAC token can never be checked against a public key.
+    jwt_jwks_url: str | None = Field(None, validation_alias="JWT_JWKS_URL", max_length=300)
     jwt_issuer: str = Field("dsports", validation_alias="JWT_ISSUER", min_length=1, max_length=80)
     jwt_audience: str = Field("dsports-api", validation_alias="JWT_AUDIENCE", min_length=1, max_length=80)
 

@@ -42,15 +42,35 @@ def customer_hash(user_id: uuid.UUID | str, key: str) -> str:
     return hmac.new(key.encode("utf-8"), str(user_id).encode("utf-8"), hashlib.sha256).hexdigest()[:32]
 
 
+_jwks_clients: dict[str, jwt.PyJWKClient] = {}
+
+
+def _jwks_client(url: str) -> jwt.PyJWKClient:
+    """One cached client per address: keys are fetched once and refreshed only when a token names a key we do not have (key rotation)."""
+    client = _jwks_clients.get(url)
+    if client is None:
+        client = _jwks_clients[url] = jwt.PyJWKClient(url, cache_keys=True, lifespan=300, timeout=5)
+    return client
+
+
+def _decode(token: str, settings: Settings) -> dict:
+    required = {"require": ["exp", "sub", "iss", "aud"]}
+    if settings.jwt_jwks_url:
+        # Asymmetric mode: the key comes from the published set, selected by the token's kid; only RS256 is allowed, so no HMAC token can pass.
+        key = _jwks_client(settings.jwt_jwks_url).get_signing_key_from_jwt(token).key
+        return jwt.decode(token, key, algorithms=["RS256"], issuer=settings.jwt_issuer, audience=settings.jwt_audience, options=required)
+    return jwt.decode(
+        token,
+        settings.jwt_secret.get_secret_value().encode("utf-8"),
+        algorithms=_HMAC_ALGORITHMS,  # "none" and asymmetric algorithms are never accepted
+        issuer=settings.jwt_issuer, audience=settings.jwt_audience,   # a validly signed token for another issuer or audience is not ours
+        options=required,
+    )
+
+
 def verify_token(token: str, settings: Settings) -> Principal:
     try:
-        claims = jwt.decode(
-            token,
-            settings.jwt_secret.get_secret_value().encode("utf-8"),
-            algorithms=_HMAC_ALGORITHMS,  # "none" and asymmetric algorithms are never accepted
-            issuer=settings.jwt_issuer, audience=settings.jwt_audience,   # a validly signed token for another issuer or audience is not ours
-            options={"require": ["exp", "sub", "iss", "aud"]},
-        )
+        claims = _decode(token, settings)
     except jwt.ExpiredSignatureError:
         raise ApiException(401, "TOKEN_EXPIRED", "The access token has expired") from None
     except jwt.PyJWTError:
