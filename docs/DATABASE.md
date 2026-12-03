@@ -21,7 +21,7 @@ Migrations live in each module's `src/main/resources/db/migration` (one shared v
 | inventory | `inventory` (V13); `inventory_reservations` (V32) | seeded V16; a reservation per order line |
 | cart | `carts`, `cart_items` (V18) | status includes `COMPLETED` (V28) |
 | order | `checkouts`, `checkout_items` (V19); `orders`, `order_items` (V21); `promotions`, `promotion_scopes`, `promotion_redemptions` (V47) | integrity constraints V34; order number from a sequence |
-| payment | `payments`, `payment_audit` (V22); `refunds` (V35) | `PROCESSING` status V23 |
+| payment | `payments`, `payment_audit` (V22); `refunds` (V35) | `PROCESSING` status V23; `payable_type` ORDER or BOOKING (V68, default ORDER, backfilled for payments whose `order_id` is a booking id) so a booking payment no longer borrows an order id (ADR-026) |
 | shipment | `shipments`, `shipment_tracking` (V27) | constraints V36; one shipment per order |
 | returns | `return_requests` (V40) | |
 | review | `reviews`, `review_helpful_votes` (V24) | one review per customer and product (V37) |
@@ -36,6 +36,7 @@ Migrations live in each module's `src/main/resources/db/migration` (one shared v
 | identity (roles) | `role_audit_log` (V52) | append-only: who gave or removed a role, for whom and when, in the same transaction as the change; no foreign keys on purpose |
 | support | `support_cases`, `support_case_messages`, `support_case_events` (V44, V45) | |
 | ground | `venues`, `courts` (V51), `ground_blackouts`, `ground_bookings` and sequence `ground_booking_seq` (V48, reshaped by V51); the V48 `grounds` table is kept, unused | a venue has opening hours as `TIME` + a time zone; a court has `sport_ids UUID[]` (catalogue sports, no foreign key across modules, GIN index), its own slot length and prices; bookings and blackouts are UTC instants and carry `venue_id`, `court_id` and (bookings) `sport_id`; money is `NUMERIC(12,2)`; the `no_overlap_court` exclusion constraint (needs `btree_gist`) makes double booking of a court impossible whatever the sport; unique `(user_id, idempotency_key)` and unique court name per venue (any case); V51 turns each existing ground into a venue with one court (same ids); a booking is paid through `payments` with the booking id in `order_id` (ADR-017, ADR-018) |
+| bootstrap (rate limits) | `rate_limit_counters` (V69) | one row per limiter key (`key`, `window_start`, `hits`), written by one atomic upsert when `RATE_LIMIT_STORE=postgres`; idle rows are deleted by `RetentionJob` after a day |
 | bootstrap | `outbox_events` (V33) | transactional outbox: `status` PENDING / PROCESSING / DONE / FAILED, `attempts`, `last_error`, unique `(event_type, aggregate_id)`, partial index on due rows |
 
 Relationships in one line: customer → cart → checkout → order (+items) → payment (→ refunds) and → shipment (→ tracking) and → return_requests; order items hold product snapshots (name, sku, price) so history survives catalogue changes; `inventory_reservations` link an order to stock until fulfilment or release.
