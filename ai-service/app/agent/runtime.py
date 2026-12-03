@@ -54,6 +54,7 @@ class Turn:
     grounding: dict[str, Any] = field(default_factory=dict)
     confirmation_token: str | None = None
     support: dict[str, Any] | None = None   # the structured support payload (investigation, case card, case list) for the UI
+    play: dict[str, Any] | None = None      # the structured courts / cricket payload (venues, slots, match summary, stats, head to head) for the UI
 
 
 @dataclass

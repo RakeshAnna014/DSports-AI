@@ -307,4 +307,4 @@ class ChatService:
             suggestions=[Suggestion(label=s["label"], message=s.get("message"), choice_id=s.get("choice_id"), href=s.get("href")) for s in t.suggestions],
             context=self._context(conv), payments=t.payments, refunds=t.refunds, eligibility=t.eligibility, action_result=t.action_result,
             actions=t.actions, sources=t.sources, requires_confirmation=bool(t.actions), confirmation_token=t.confirmation_token,
-            disclaimers=list(dict.fromkeys(t.disclaimers)), support=t.support, error_code=t.error_code, meta=meta)
+            disclaimers=list(dict.fromkeys(t.disclaimers)), support=t.support, play=t.play, error_code=t.error_code, meta=meta)

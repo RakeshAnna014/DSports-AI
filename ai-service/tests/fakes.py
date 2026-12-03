@@ -82,6 +82,7 @@ class FakeDSports:
     profiles: dict[str, dict] = field(default_factory=dict)        # user id -> the ACTIVE shopper profile (as the Java API returns it)
     foreign_profile_ids: set[str] = field(default_factory=set)     # profile ids that belong to somebody else (answer 404)
     co_purchases: dict[str, list[dict]] = field(default_factory=dict)   # product id -> [{"productId", "orders"}]
+    extra_routes: list = field(default_factory=list)     # (method, compiled path regex, handler(request, user, match) -> httpx.Response | None): routes added by a test world (see tests/play_world.py)
 
     # -------------------------------------------------------------- setup helpers
     def customer(self, user_id: str, token: str) -> str:
@@ -138,6 +139,12 @@ class FakeDSports:
             raise httpx.ConnectError("down")
         user = self._user(request)
         q = dict(request.url.params)
+        for route_method, pattern, handler in self.extra_routes:
+            matched = pattern.fullmatch(path)
+            if route_method == method and matched:
+                response = handler(request, user, matched)
+                if response is not None:
+                    return response
         # ---- public catalogue
         if path == "/api/catalog/sports":
             return self._json(200, [{"id": f"sp-{s}", "name": s} for s in sorted({p["sport"] for p in self.products})])

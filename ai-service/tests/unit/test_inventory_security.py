@@ -30,7 +30,7 @@ async def test_every_inventory_tool_is_read_only_and_admin_only(rig):
     assert all(t.kind is Kind.READ and t.required_role == "ADMIN" for t in tools)
     # Phase 2 is decision support: there is no inventory WRITE tool at all (no price change, no purchase order, no transfer)
     # The only WRITE tools are the customer's own, each behind a confirmation (Phase 1: returns, reorder; Phase 3: the customer's own support case).
-    customer_writes = {"create_return", "reorder_product", "create_support_case", "add_case_message", "request_case_escalation", "reopen_support_case"}
+    customer_writes = {"create_return", "reorder_product", "create_support_case", "add_case_message", "request_case_escalation", "reopen_support_case", "book_court"}
     assert {t.name for t in rig.services.registry.all() if t.kind is Kind.WRITE} == customer_writes
 
 

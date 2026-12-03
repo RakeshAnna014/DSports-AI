@@ -118,6 +118,7 @@ class ChatResponse(Camel):
     type: str = "TEXT"
     recommendations: dict[str, Any] | None = None
     selection: dict[str, Any] | None = None
+    play: dict[str, Any] | None = None       # courts and cricket facts from the play tools (venues, slots, match summary, player stats, head to head, team insights, gear reason)
     suggestions: list[Suggestion] = []
     context: ProductContext = ProductContext()
     action_result: dict[str, Any] | None = None

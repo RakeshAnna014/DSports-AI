@@ -1,0 +1,13 @@
+# HELD-OUT set for the play-data phrasings (ADR-024). Written AFTER the rules for them were frozen and run once per code state; never tuned against.
+- {id: HP01, text: "any free badminton courts in Hyderabad this weekend", topic: BOOKING, lang: en}
+- {id: HP02, text: "recap of yesterday's game between Royals and Kings", topic: CRICKET, lang: en}
+- {id: HP03, text: "give me the head to head of Sharks versus Eagles", topic: CRICKET, lang: en}
+- {id: HP04, text: "what's the best bat for my batting style from my scores", topic: CRICKET, lang: en}
+- {id: HP05, text: "football turf near me tonight", topic: BOOKING, lang: en}
+- {id: HP06, text: "who won our last game", topic: CRICKET, lang: en}
+- {id: HP07, text: "career stats for Priya Sharma", topic: CRICKET, lang: en}
+- {id: HP08, text: "book the indoor court at Pune Arena for 7pm", topic: BOOKING, lang: en}
+- {id: HP09, text: "team insights for my side", topic: CRICKET, lang: en}
+- {id: HP10, text: "what is the capital of France", topic: OFF_TOPIC, lang: en}
+- {id: HP11, text: "how many sixes did Ravi Kumar hit this season", topic: CRICKET, lang: en}
+- {id: HP12, text: "net session slots in Mumbai tomorrow", topic: BOOKING, lang: en}

@@ -73,7 +73,7 @@ DOCUMENT_TOOLS = {"get_product_knowledge"}
 # Tools whose results are about THIS customer's account. Status claims ("delivered", "refund completed" ...) are only meaningful, and
 # only checked, when one of them ran: an explanation of what a status means in general is policy text, not a claim.
 ACCOUNT_TOOLS = {"get_orders", "get_order", "track_order", "get_payment_status", "get_refund_status", "check_return_eligibility", "get_cart",
-                 "create_return", "reorder_product"}
+                 "create_return", "reorder_product", "book_court"}
 PRODUCT_TOOLS = {"search_products", "get_product"}
 # Diagnostic metadata (e.g. the candidates retrieval considered but the customer was not shown) is never evidence for a claim.
 _NOT_EVIDENCE = {"retrieval"}

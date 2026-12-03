@@ -129,9 +129,16 @@ async def test_context_lets_an_unsure_follow_up_through_without_a_label_call(rig
 
 # ---------------------------------------------------------------- booking and cricket: fixed replies, never a model
 
-async def test_a_booking_question_gets_the_fixed_pointer_with_links(rig):
+async def test_a_booking_question_is_answered_from_the_venue_search_with_no_model_call(rig):
+    from tests.play_world import PlayWorld
+    PlayWorld().install(rig.dsports)
     r = await say(rig, "show me available courts for tomorrow evening")
-    assert r.intent == "BOOKING_INFO" and r.message == templates.BOOKING_POINTER.text and {s.href for s in r.suggestions} == {"/venues", "/bookings"} and rig.llm.prompts == []
+    assert r.intent == "BOOKING_INFO" and "Pune Arena" in r.message and "/venues" in {s.href for s in r.suggestions} and rig.llm.prompts == []
+
+
+async def test_a_booking_question_with_no_venue_service_still_points_to_the_pages(rig):
+    r = await say(rig, "show me available courts for tomorrow evening")
+    assert r.intent == "BOOKING_INFO" and "could not" in r.message.lower() or "couldn" in r.message.lower()
 
 
 async def test_my_matches_gets_the_fixed_pointer_and_coaching_gets_coming_soon(rig):

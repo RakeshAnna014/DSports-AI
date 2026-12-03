@@ -18,7 +18,7 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from app.agent import cricket, orders, product_context, recommend, shopping, support, templates
+from app.agent import cricket, orders, play, product_context, recommend, shopping, support, templates
 from app.agent.prompts import RULES_ID
 from app.agent.runtime import Runtime
 from app.guard.grounding import check_grounding, collect_facts
@@ -68,7 +68,7 @@ async def guard_in(state: AgentState, config) -> AgentState:
 
 def _has_context(conv) -> bool:
     """A pending confirmation, an open support flow or products on screen: only ever turns an "unsure" message into allowed."""
-    return bool(conv.pending_nonce or conv.last_products or conv.selected_product or conv.last_order or conv.comparison_ids or conv.slots.get("return_candidate")
+    return bool(conv.pending_nonce or conv.last_products or conv.selected_product or conv.last_order or conv.comparison_ids or conv.slots.get("return_candidate") or conv.slots.get("play")
                 or (conv.slots.get("support") or {}).get("stage"))
 
 
@@ -114,9 +114,18 @@ async def topic_gate(state: AgentState, config) -> AgentState:
     if decision.topic is Topic.BUSINESS:
         answer = (Intent.BUSINESS_INFO, topic_tpl.BUSINESS_POINTER)
     elif decision.topic is Topic.BOOKING:
+        # Courts and venues are answered from the play tools (Java's venues, slots and prices); the customer's own bookings, payments and cancellations keep the fixed pointer to their page.
+        if await play.handle_booking(rt, message):
+            rt.conv.intent = Intent.BOOKING_INFO.value
+            return {"route": Route(Intent.BOOKING_INFO, 0, source=source), "done": True}
         answer = (Intent.BOOKING_INFO, topic_tpl.BOOKING_POINTER)
     elif decision.topic is Topic.CRICKET:
-        answer = (Intent.CRICKET_INFO, cricket.reply(message))
+        reply = cricket.reply(message)
+        # A question about matches, teams, players or gear is answered from the play tools; a rules question still gets the reviewed glossary word for word.
+        if reply.key != "glossary" and play.is_cricket_data_question(message) and await play.handle_cricket(rt, message):
+            rt.conv.intent = Intent.CRICKET_INFO.value
+            return {"route": Route(Intent.CRICKET_INFO, 0, source=source), "done": True}
+        answer = (Intent.CRICKET_INFO, reply)
     if answer is not None:
         _fixed(rt, answer[1])
         rt.conv.intent = answer[0].value

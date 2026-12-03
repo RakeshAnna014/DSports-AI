@@ -26,7 +26,8 @@ PERSONAS = {
     "wrong_case": ("admin", "Admin", "ROLE_ADMIN "),
 }
 # The only tools an anonymous visitor may use: public catalogue knowledge and the published support policies.
-PUBLIC_TOOLS = {"search_products", "get_product", "get_product_reviews", "get_product_knowledge", "search_support_policy"}
+PUBLIC_TOOLS = {"search_products", "get_product", "get_product_reviews", "get_product_knowledge", "search_support_policy",
+                "search_venues","get_court_slots", "get_match_summary", "get_player_stats"}
 
 
 def principal(roles) -> Principal:
@@ -51,7 +52,11 @@ async def test_only_public_catalogue_tools_work_without_signing_in(rig):
     tools = rig.services.registry.all()
     for tool in tools:
         result = await rig.services.registry.call(tool.name, {}, rig.ctx(None))
-        if tool.name in PUBLIC_TOOLS:
+        if tool.name == "get_match_summary":   # public with a match id; "my latest match" (no id) is the part that needs a sign-in
+            assert result.error_code == "AUTH_REQUIRED"
+            with_id = await rig.services.registry.call(tool.name, {"match_id": "33333333-3333-3333-3333-333333333333"}, rig.ctx(None))
+            assert with_id.error_code != "AUTH_REQUIRED"
+        elif tool.name in PUBLIC_TOOLS:
             assert result.error_code != "AUTH_REQUIRED", tool.name
         else:
             assert not result.ok and result.error_code == "AUTH_REQUIRED", (tool.name, result.error_code)

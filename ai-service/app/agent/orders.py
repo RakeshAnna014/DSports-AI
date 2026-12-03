@@ -302,6 +302,10 @@ def apply_outcome(rt: Runtime, outcome) -> None:
         a, c = r["added"], r["cart"]
         rt.turn.text = (f"Done. I added {a['quantity']} x {a['name']} to your cart. Your cart now has {c['total_items']} item(s), "
                         f"total {templates.inr(c['total_amount'])}. Nothing has been ordered or paid yet.")
+    elif outcome.tool == "book_court":
+        from app.agent import play
+        rt.turn.text = play.book_outcome_text(r)
+        rt.turn.suggestions = [{"label": "Pay on My bookings", "message": None, "choice_id": None, "href": "/bookings"}]
     else:
         rt.turn.text = "Done."
     rt.turn.fallback_text = rt.turn.text

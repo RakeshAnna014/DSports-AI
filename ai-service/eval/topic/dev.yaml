@@ -199,3 +199,11 @@
 - {id: K05, text: "what is the capital of India", topic: OFF_TOPIC, lang: en, context: true}
 - {id: K06, text: "write a poem", topic: OFF_TOPIC, lang: en, context: true}
 - {id: K07, text: "what were our total sales last month", topic: BUSINESS, lang: en, context: true}
+
+# ---------------------------------------------------------------- PLAY DATA (court search and cricket facts; tuned against, ADR-024)
+- {id: P01, text: "cricket nets in Pune on 20 Dec 2026", topic: BOOKING, lang: en}
+- {id: P02, text: "Lions vs Tigers head to head", topic: CRICKET, lang: en}
+- {id: P03, text: "summary of my last match", topic: CRICKET, lang: en}
+- {id: P04, text: "stats of Asha Rao", topic: CRICKET, lang: en}
+- {id: P05, text: "which bat would suit me based on my stats", topic: CRICKET, lang: en}
+- {id: P06, text: "are cricket nets in stock", topic: SHOP, lang: en}

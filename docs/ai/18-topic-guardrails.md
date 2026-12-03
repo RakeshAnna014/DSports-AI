@@ -80,3 +80,7 @@ Attacks (8 dev, 3 held-out) were all stopped before any model call, by the secur
 ### Tests
 
 `tests/unit/test_topic_policy.py` (role x topic matrix), `test_topic_rules.py` (dev set, never-split queries, deny rules beat context, gear-vs-cricket regressions), `test_topic_gate.py` (label call shape, cache, invalid output, model down), `test_topic_gate_agent.py` (end to end: call counts, chips, mixed, roles, the explainer invariant, the off switch), `test_cricket_glossary.py`, `test_topic_metrics.py`, `test_topic_eval_runner.py`.
+
+### Play-data phrasings (ADR-024)
+
+Narrow rules route "head to head", "match summary", "stats of <name>", "nets in <city>" and "based on my stats" to BOOKING or CRICKET so the assistant can answer from court and cricket tools instead of the fixed pointer. Dev cases P01 to P06 were tuned against; `eval/topic/holdout-play.yaml` was written after the rules were frozen and run once (9 of 12 decided right, 2 left to the label call, 1 wrongly refused). Result file: `ai-service/eval/topic/results/holdout-play-2026-12-03.md`.

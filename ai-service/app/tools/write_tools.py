@@ -8,9 +8,10 @@ product purchasable at this price - always belongs to DSports, never to us.
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import uuid
 
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 from app.tools.account_tools import MAX_ORDER_DETAILS, _detail, _order_rows
 from app.tools.dsports_client import ToolError
@@ -32,6 +33,14 @@ class ReorderArgs(StrictArgs):
     product_id: uuid.UUID
     order_id: uuid.UUID | None = None
     quantity: int | None = Field(None, ge=1, le=20)
+
+
+class BookCourtArgs(StrictArgs):
+    venue_id: uuid.UUID
+    court_id: uuid.UUID
+    sport_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$", description="One of the court's own sport ids; it is checked against the court's sports before anything is proposed")
+    start_at: AwareDatetime
+    end_at: AwareDatetime
 
 
 # ---------------------------------------------------------------------------------------------------- returns
@@ -112,6 +121,55 @@ async def _reorder(ctx: ToolContext, a: ReorderArgs):
             "next_step": "Review your cart and check out when you are ready. Nothing has been ordered or paid."}
 
 
+# ---------------------------------------------------------------------------------------------------- book a court
+
+async def _prepare_book_court(ctx: ToolContext, a: BookCourtArgs) -> Proposal:
+    """Re-reads the venue, the court and the day's slots from DSports. The slots must be whole, consecutive and all free; the price is the sum DSports reports.
+    The booking is only a HOLD: it is not paid and expires if the customer does not pay for it on the bookings page."""
+    from app.tools.play_tools import _zone, local_time
+    if a.end_at <= a.start_at:
+        raise ToolError("INVALID_ARGUMENTS", "The booking must end after it starts")
+    if a.end_at - a.start_at > dt.timedelta(hours=6):
+        raise ToolError("INVALID_ARGUMENTS", "A booking can be at most 6 hours")
+    detail = await ctx.dsports.get(f"/api/v1/venues/{a.venue_id}", token=ctx.token)
+    if not detail.get("acceptingBookings", True):
+        raise ToolError("VENUE_NOT_ACCEPTING_BOOKINGS", "That venue is not taking bookings right now")
+    court = next((c for c in detail.get("courts", []) if c["id"] == str(a.court_id)), None)
+    if court is None:
+        raise ToolError("NOT_FOUND", "That court could not be found at that venue")
+    sport = next((s for s in court.get("sports", []) if s["id"] == a.sport_id), None)
+    if sport is None:
+        raise ToolError("SPORT_NOT_SUPPORTED", "That court is not for that sport")
+    venue = detail["venue"]
+    zone = _zone(venue.get("timeZone"))
+    day = a.start_at.astimezone(zone).date()
+    slots = await ctx.dsports.get(f"/api/v1/venues/{a.venue_id}/courts/{a.court_id}/slots", token=ctx.token, params={"date": day.isoformat()}) or []
+    start, end = a.start_at.astimezone(dt.timezone.utc), a.end_at.astimezone(dt.timezone.utc)
+    chosen = [s for s in slots if start <= dt.datetime.fromisoformat(s["start"].replace("Z", "+00:00")) < end]
+    if not chosen or dt.datetime.fromisoformat(chosen[0]["start"].replace("Z", "+00:00")) != start or dt.datetime.fromisoformat(chosen[-1]["end"].replace("Z", "+00:00")) != end:
+        raise ToolError("INVALID_SLOT", "Those times are not whole slots of that court. Choose from the slots I listed.")
+    taken = [s for s in chosen if not s.get("available")]
+    if taken:
+        raise ToolError("SLOT_UNAVAILABLE", "That slot is no longer free" + (f" ({taken[0].get('unavailableReason')})" if taken[0].get("unavailableReason") else ""))
+    total = round(sum(float(s["price"]) for s in chosen), 2)
+    currency = venue.get("currency") or "INR"
+    when = f"{day.strftime('%a %d %b %Y')}, {local_time(chosen[0]['start'], zone)} to {local_time(chosen[-1]['end'], zone)}"
+    summary = f"Hold {court['name']} at {venue['name']} ({venue.get('city') or 'no city'}) for {sport['name']} on {when} for {inr(total)}. The slot is held for a few minutes and is not paid yet"
+    args = {"venue_id": str(a.venue_id), "court_id": str(a.court_id), "sport_id": a.sport_id, "start_at": start.isoformat().replace("+00:00", "Z"), "end_at": end.isoformat().replace("+00:00", "Z")}
+    return Proposal(summary, args, {"venue_name": venue["name"], "court_name": court["name"], "sport_name": sport["name"], "total_price": total, "currency": currency,
+                                    "slot_count": len(chosen), "date": day.isoformat(), "start_local": local_time(chosen[0]["start"], zone), "end_local": local_time(chosen[-1]["end"], zone)})
+
+
+async def _book_court(ctx: ToolContext, a: BookCourtArgs):
+    r = await ctx.dsports.post("/api/v1/bookings", token=ctx.token, idempotency_key=ctx.idempotency_key,
+                               json={"courtId": str(a.court_id), "sportId": a.sport_id, "startAt": a.start_at.isoformat().replace("+00:00", "Z"), "endAt": a.end_at.isoformat().replace("+00:00", "Z")})
+    return {"booking_id": r["id"], "booking_number": r.get("bookingNumber"), "status": r["status"], "held_until": r.get("heldUntil"), "price": r.get("price"),
+            "currency": r.get("currency"), "venue_name": r.get("venueName"), "court_name": r.get("courtName"), "sport_name": r.get("sportName"),
+            "start_at": r.get("startAt"), "end_at": r.get("endAt"),
+            "next_step": "Pay for it on the My bookings page before the hold runs out. Nothing has been paid and nothing is confirmed until you pay."}
+
+
+async def _prepare_book_court_tool(ctx, a): return await _prepare_book_court(ctx, a)
 async def _prepare_return_tool(ctx, a): return await _prepare_return(ctx, a)
 async def _prepare_reorder_tool(ctx, a): return await _prepare_reorder(ctx, a)
 
@@ -122,4 +180,6 @@ def tools() -> list[Tool]:
              CreateReturnArgs, _create_return, prepare=_prepare_return_tool),
         Tool("reorder_product", "Add a previously ordered product to the cart at today's price. Needs the customer's confirmation; never places an order.",
              Kind.WRITE, ReorderArgs, _reorder, prepare=_prepare_reorder_tool),
+        Tool("book_court", "Hold a court slot (whole slots, all free). Needs the customer's confirmation; it only holds the slot, payment is made by the customer on the bookings page.",
+             Kind.WRITE, BookCourtArgs, _book_court, prepare=_prepare_book_court_tool),
     ]

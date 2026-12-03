@@ -28,7 +28,9 @@ async def test_registry_exposes_the_agreed_tools(rig):
              # Phase 3 support: the customer's own returns and cases, and the support-policy search
              "get_return_status", "get_customer_support_cases", "get_support_case", "search_support_policy",
              # Management feedback: profile-aware, budget-aware recommendations (read-only; ownership is enforced by the Java backend)
-             "get_shopper_profile", "get_co_purchases"}
+             "get_shopper_profile", "get_co_purchases",
+             # Part C: courts and cricket facts (Java's numbers; see tests/unit/test_play_tools.py)
+             "search_venues", "get_court_slots", "get_match_summary", "get_player_stats", "get_head_to_head", "get_team_insights"}
     inventory = {t.name for t in rig.services.registry.all() if t.required_role}     # business tools: see test_inventory_security.py
     planning_roles = tuple(sorted(PLANNER_ROLES))
     planning = {t.name for t in rig.services.registry.all() if t.required_any_role == planning_roles}   # Sales & Inventory Planning: planner roles, see tests/planning
@@ -38,7 +40,7 @@ async def test_registry_exposes_the_agreed_tools(rig):
     assert all(rig.services.registry.get(n).required_role == "ADMIN" and rig.services.registry.get(n).kind is Kind.READ for n in inventory)
     assert all(rig.services.registry.get(n).kind is Kind.READ for n in sourcing) and len(sourcing) == 7
     assert set(rig.services.registry.names(Kind.WRITE)) == {"create_return", "reorder_product", "create_support_case", "add_case_message",
-                                                              "request_case_escalation", "reopen_support_case"}
+                                                              "request_case_escalation", "reopen_support_case", "book_court"}
 
 
 @pytest.mark.parametrize("field", ["customerId", "customer_id", "userId", "user_id"])

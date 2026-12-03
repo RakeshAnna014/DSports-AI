@@ -132,11 +132,14 @@ _COMMERCE_WEAK = _re(r"\b(compare|comparison|recommend|suggest|price|prices|cost
 # Booking words that mean a booking wherever they appear, and words that also name a kind of shoe or boot ("court shoes", "firm ground boots"):
 # the latter only mean a booking when no product noun is in the message.
 _BOOKING = _re(r"\b(venues?|bookings?|reservations?|reserve|reserved)\b", r"\bbook (a|an|the|my|me|this|that|it|one|karna|karo)\b",
-               r"\bslots?\b", r"\b(court|ground|slot|venue|turf) (book|khali|available|milega|chahiye)\b", r"\bbook karn[ao]\b")
+               r"\bslots?\b", r"\b(court|ground|slot|venue|turf) (book|khali|available|milega|chahiye)\b", r"\bbook karn[ao]\b",
+               r"\bnets? (in|near|around) (?!stock\b|the (box|cart)\b)")
 _BOOKING_PLACE = _re(r"\b(courts?|grounds?|turfs?)\b", r"\bnets? (session|slot|practice)\b", r"\bindoor nets\b")
 _PRODUCT_NOUN = _words(set(CATEGORIES))
 _CRICKET_OWN = _re(r"\b(my|mera|meri|mere|our)\b[^.?!]{0,12}\b(matches|match|scorecard|stats|statistics|team|teams|innings|runs|wickets|batting average|batting|bowling|strike rate|career|tournaments?|league|games?|score)\b",
-                   r"\bscorecard\b", r"\b(show|list|see) (my )?(matches|games)\b", r"\bscore (a|the|my) match\b", r"\bscoring (a|the|my) match\b")
+                   r"\bscorecard\b", r"\bhead[- ]to[- ]head\b", r"\b(match|game) summary\b", r"\bsummar(y|ise|ize) (of )?(the |my |our |this |that |last )?[^.?!]{0,20}\b(match|game)\b",
+                   r"\b(stats|statistics|career|record) (of|for) [a-z]", r"\bteam insights?\b",r"\b(show|list|see) (my )?(matches|games)\b", r"\bscore (a|the|my) match\b", r"\bscoring (a|the|my) match\b")
+_GEAR_FROM_MY_PLAY = re.compile(r"\b(based on|from|using|according to) my (stats|statistics|play|playing|batting|style|game|scores?|performance)\b|\bsuit(s)? my (batting|style|game|play)\b", re.I)
 _CRICKET_RULES = _re(r"\b(lbw|leg before|no[- ]balls?|wickets?|wicket ?keeper|batsman|batsmen|batters?|bowlers?|umpires?|scorer|innings|powerplays?|dls|duckworth|net run rate|nrr|strike rate|economy rate|yorkers?|bouncers?|googly|doosra|cover drive|super over|free hit|follow[- ]on|run[- ]?outs?|leg byes?|maiden overs?|hat-?trick|all-?rounder)\b",
                      r"\b\d+ overs?\b", r"\bovers? (in|per)\b", r"\bhow many (runs|overs|players|wickets)\b", r"\bhow (is|are) [^.?!]{0,25}\b(scored|counted|calculated)\b",
                      r"\b(rules|laws) of (the )?(game|cricket)\b", r"\bhow to (bat|bowl|keep wicket|field|play (a|the) (cover|pull|sweep|drive|shot|spin|pace))\b")
@@ -202,6 +205,8 @@ def _allow_topic(text: str) -> tuple[Topic, str] | None:
     product = _PRODUCT_NOUN.search(_CRICKET_BALL_PHRASES.sub(" ", text)) is not None   # a bat, shoes, a jersey...: about gear, not a booking or a match
     if _BOOKING.search(text) or (not product and _BOOKING_PLACE.search(text)):
         return Topic.BOOKING, "booking"
+    if _GEAR_FROM_MY_PLAY.search(text):
+        return Topic.CRICKET, "gear_from_my_play"          # "which bat suits me based on my stats": gear named, but the question is about the customer's own play data
     if not product and _CRICKET_OWN.search(text):
         return Topic.CRICKET, "cricket_own"
     if not product and _CRICKET_RULES.search(text):
