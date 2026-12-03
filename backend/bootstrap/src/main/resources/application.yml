@@ -89,6 +89,12 @@ app:
     url: ${AI_SERVICE_URL:}
     internal-secret: ${AI_INTERNAL_SECRET:}   # shared with the AI service, at least 32 characters, never logged
     timeout: ${AI_SERVICE_TIMEOUT:PT10S}
+  cricket:
+    scorer-invite:
+      ttl: ${CRICKET_SCORER_INVITE_TTL:PT48H}                # how long a scorer invite link works
+    tournament:                    # how the tournament awards and leaderboards are worked out (shown with them in the app)
+      awards: {run: 1, four: 1, six: 2, wicket: 25, maiden: 8, catch: 10, stumping: 12, run-out: 10}
+      leaderboards: {min-balls-faced: 30, min-balls-bowled: 24, top: 10}
   media:                           # product photos; see backend/catalog/README.md
     storage: ${MEDIA_STORAGE:local}                         # local = a folder (development), gcs = a Google Cloud Storage bucket (production)
     local-dir: ${MEDIA_LOCAL_DIR:./data/media}

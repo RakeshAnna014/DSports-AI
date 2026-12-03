@@ -77,6 +77,21 @@ public class ManageMatchesUseCase {
         }).flatMap(match -> present(actor, match));
     }
 
+    /**
+     * A match for a tournament fixture. The organiser makes it for two teams that usually belong to other people, so the "your own teams" rule of {@link #create} does not
+     * apply; both teams must exist and not be archived. The organiser is the match's creator (so they set it up and add scorers) and the teams' own people see it as their team's match.
+     */
+    public Mono<Match> createFixtureMatch(UUID organiser, UUID teamAId, UUID teamBId, Match.Settings settings) {
+        return Mono.zip(teams.findById(teamAId), teams.findById(teamBId))
+            .switchIfEmpty(Mono.error(new CricketDomainException(CricketErrorCode.TEAM_NOT_FOUND, "A team of this fixture no longer exists")))
+            .flatMap(pair -> {
+                if (pair.getT1().getStatus() == TeamStatus.ARCHIVED || pair.getT2().getStatus() == TeamStatus.ARCHIVED) {
+                    return Mono.<Match>error(new CricketDomainException(CricketErrorCode.TEAM_ARCHIVED, "An archived team cannot play a new match"));
+                }
+                return matches.save(Match.create(organiser, teamAId, teamBId, settings, null, clock.instant()));
+            });
+    }
+
     public Flux<MatchResult> listMine(Actor actor) {
         return matches.findMine(actor.id()).concatMap(match -> present(actor, match));
     }

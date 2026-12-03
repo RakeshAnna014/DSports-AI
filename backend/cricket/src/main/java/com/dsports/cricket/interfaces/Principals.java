@@ -20,4 +20,16 @@ final class Principals {
         boolean admin = authentication.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
         return new Actor(UUID.fromString(authentication.getPrincipal().toString()), admin);
     }
+
+    /** The signed-in user's id, or null for an anonymous caller (public routes that show a little more to the organiser). */
+    static UUID userOrNull(Authentication authentication) {
+        if (authentication == null || authentication.getPrincipal() == null || "anonymousUser".equals(authentication.getPrincipal().toString())) {
+            return null;
+        }
+        try {
+            return UUID.fromString(authentication.getPrincipal().toString());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
 }

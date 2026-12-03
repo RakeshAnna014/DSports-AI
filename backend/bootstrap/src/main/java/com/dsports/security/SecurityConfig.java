@@ -54,6 +54,9 @@ public class SecurityConfig {
                         // Cricket: the only public routes (a started match's scorecard and its analytics, a player's career statistics, and the live list). Anything else under /api/v1/matches (setup, scoring, "my matches") needs a sign-in.
                         .pathMatchers(HttpMethod.GET, "/api/v1/matches/*/scorecard", "/api/v1/matches/*/analytics", "/api/v1/players/*/stats").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/public/matches/live").permitAll()
+                        // Tournaments: reading a tournament, its fixtures, table, leaderboards and awards is public (names and figures only). "My tournaments" and every change need a sign-in.
+                        .pathMatchers(HttpMethod.GET, "/api/v1/tournaments/mine").authenticated()
+                        .pathMatchers(HttpMethod.GET, "/api/v1/tournaments", "/api/v1/tournaments/*", "/api/v1/tournaments/*/fixtures", "/api/v1/tournaments/*/table", "/api/v1/tournaments/*/leaderboards", "/api/v1/tournaments/*/awards").permitAll()
                         .pathMatchers("/api/v1/owner/**").hasRole("GROUND_OWNER")
                         // Catalog managers: products (any method) and a read-only view of sports, categories and brands for the dropdowns. Creating or archiving a sport, category or brand, and everything else under /api/admin, stays ADMIN only.
                         .pathMatchers("/api/admin/catalog/products", "/api/admin/catalog/products/**").hasAnyRole("ADMIN", "CATALOG_MANAGER")

@@ -144,4 +144,43 @@ public class CricketModuleConfig {
     public ManageTeamsUseCase manageTeamsUseCase(TeamRepository teamRepository, PlayerRepository playerRepository, Clock clock) {
         return new ManageTeamsUseCase(teamRepository, playerRepository, clock);
     }
+
+    // ---- tournaments and scorer invites ----
+
+    @Bean
+    public com.dsports.cricket.application.port.TournamentRepository tournamentRepository(DatabaseClient databaseClient) {
+        return new com.dsports.cricket.infrastructure.persistence.TournamentR2dbcRepositoryAdapter(databaseClient);
+    }
+
+    @Bean
+    public com.dsports.cricket.application.port.ScorerInviteRepository scorerInviteRepository(DatabaseClient databaseClient) {
+        return new com.dsports.cricket.infrastructure.persistence.ScorerInviteR2dbcRepositoryAdapter(databaseClient);
+    }
+
+    /** The weights of the player awards and the minimum balls for strike rate and economy are configuration (app.cricket.tournament.*), shown to everyone with the awards. */
+    @Bean
+    public com.dsports.cricket.application.usecase.TournamentUseCase tournamentUseCase(com.dsports.cricket.application.port.TournamentRepository tournamentRepository,
+            TeamRepository teamRepository, MatchRepository matchRepository, ManageMatchesUseCase manageMatchesUseCase, ScoringStore scoringStore, TransactionRunner transactionRunner, Clock clock,
+            @org.springframework.beans.factory.annotation.Value("${app.cricket.tournament.awards.run:1}") int run,
+            @org.springframework.beans.factory.annotation.Value("${app.cricket.tournament.awards.four:1}") int four,
+            @org.springframework.beans.factory.annotation.Value("${app.cricket.tournament.awards.six:2}") int six,
+            @org.springframework.beans.factory.annotation.Value("${app.cricket.tournament.awards.wicket:25}") int wicket,
+            @org.springframework.beans.factory.annotation.Value("${app.cricket.tournament.awards.maiden:8}") int maiden,
+            @org.springframework.beans.factory.annotation.Value("${app.cricket.tournament.awards.catch:10}") int catchTaken,
+            @org.springframework.beans.factory.annotation.Value("${app.cricket.tournament.awards.stumping:12}") int stumping,
+            @org.springframework.beans.factory.annotation.Value("${app.cricket.tournament.awards.run-out:10}") int runOut,
+            @org.springframework.beans.factory.annotation.Value("${app.cricket.tournament.leaderboards.min-balls-faced:30}") int minBallsFaced,
+            @org.springframework.beans.factory.annotation.Value("${app.cricket.tournament.leaderboards.min-balls-bowled:24}") int minBallsBowled,
+            @org.springframework.beans.factory.annotation.Value("${app.cricket.tournament.leaderboards.top:10}") int top) {
+        return new com.dsports.cricket.application.usecase.TournamentUseCase(tournamentRepository, teamRepository, matchRepository, manageMatchesUseCase, scoringStore, transactionRunner, clock,
+            new com.dsports.cricket.domain.tournament.Leaderboards.AwardWeights(run, four, six, wicket, maiden, catchTaken, stumping, runOut),
+            new com.dsports.cricket.domain.tournament.Leaderboards.Qualifiers(minBallsFaced, minBallsBowled, top, 6));
+    }
+
+    @Bean
+    public com.dsports.cricket.application.usecase.ScorerInviteUseCase scorerInviteUseCase(com.dsports.cricket.application.port.ScorerInviteRepository scorerInviteRepository,
+            MatchRepository matchRepository, TeamRepository teamRepository, TransactionRunner transactionRunner, Clock clock,
+            @org.springframework.beans.factory.annotation.Value("${app.cricket.scorer-invite.ttl:PT48H}") java.time.Duration ttl) {
+        return new com.dsports.cricket.application.usecase.ScorerInviteUseCase(scorerInviteRepository, matchRepository, teamRepository, transactionRunner, clock, ttl);
+    }
 }

@@ -456,6 +456,12 @@ public class GlobalExceptionHandler {
         Map.entry(CricketErrorCode.SHOT_NOT_ALLOWED, HttpStatus.UNPROCESSABLE_ENTITY),
         Map.entry(CricketErrorCode.SHOT_ALREADY_RECORDED, HttpStatus.CONFLICT),
         Map.entry(CricketErrorCode.MATCH_NOT_READY, HttpStatus.CONFLICT),
+        Map.entry(CricketErrorCode.TOURNAMENT_NOT_FOUND, HttpStatus.NOT_FOUND),
+        Map.entry(CricketErrorCode.TOURNAMENT_STARTED, HttpStatus.CONFLICT),
+        Map.entry(CricketErrorCode.TOURNAMENT_NOT_READY, HttpStatus.CONFLICT),
+        Map.entry(CricketErrorCode.ROUND_NOT_FINISHED, HttpStatus.CONFLICT),
+        Map.entry(CricketErrorCode.INVITE_NOT_FOUND, HttpStatus.NOT_FOUND),
+        Map.entry(CricketErrorCode.INVITE_INVALID, HttpStatus.GONE),
         Map.entry(CricketErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST),
         Map.entry(CricketErrorCode.INTERNAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR)
     );
