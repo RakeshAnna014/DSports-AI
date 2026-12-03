@@ -4,7 +4,7 @@ import {
   Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, MenuItem, Paper, Stack,
   Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField, Typography,
 } from '@mui/material';
-import { AddCircleOutline, Inventory2 } from '@mui/icons-material';
+import { AddCircleOutline, Inventory2, UploadFileOutlined } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { catalogApi } from '@/api/catalog';
 import { getApiErrorMessage } from '@/api/errors';
@@ -80,7 +80,10 @@ const StaffProductsPage = () => {
           <Typography variant="h3" component="h1">Products</Typography>
           <Typography variant="body2" color="text.secondary">Add, change, publish and archive the products in the shop. Only published products are visible to customers.</Typography>
         </Box>
-        <Button variant="contained" startIcon={<AddCircleOutline />} onClick={() => navigate('/staff/products/new')} data-testid="add-product">Add a product</Button>
+        <Stack direction="row" spacing={1}>
+          <Button variant="outlined" startIcon={<UploadFileOutlined />} onClick={() => navigate('/staff/products/bulk')} data-testid="bulk-add">Add many from a file</Button>
+          <Button variant="contained" startIcon={<AddCircleOutline />} onClick={() => navigate('/staff/products/new')} data-testid="add-product">Add a product</Button>
+        </Stack>
       </Stack>
 
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ mb: 2 }} alignItems={{ md: 'center' }}>

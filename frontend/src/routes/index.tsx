@@ -52,6 +52,7 @@ import AdminCatalogManagersPage from '@/features/admin/AdminCatalogManagersPage'
 import RefusedMessagesPage from '@/features/admin/RefusedMessagesPage';
 import StaffProductsPage from '@/features/staff-products/StaffProductsPage';
 import ProductWizardPage from '@/features/staff-products/ProductWizardPage';
+import BulkAddPage from '@/features/staff-products/BulkAddPage';
 
 const router = createBrowserRouter([
   // Internal, business-facing area: its own layout (no storefront chrome). Access is enforced by the backend (ADMIN role) on every request.
@@ -103,6 +104,7 @@ const router = createBrowserRouter([
       // Product management for administrators and catalog managers; the backend enforces the role on every request.
       { path: '/staff/products', element: <StaffProductsPage /> },
       { path: '/staff/products/new', element: <ProductWizardPage /> },
+      { path: '/staff/products/bulk', element: <BulkAddPage /> },
       { path: '/staff/products/:id/edit', element: <ProductWizardPage /> },
       { path: '/support/:ref?', element: <MyCasesPage /> },
       { path: '/orders', element: <OrdersPage /> },

@@ -25,6 +25,9 @@ export interface PhotoView {
 }
 export interface Photos { shared: PhotoView[]; own: PhotoView[] }
 
+export interface BulkRow { row: number; name: string; status: 'OK' | 'PROBLEM' | 'CREATED'; problems: string[]; productId: string | null }
+export interface BulkReport { committed: boolean; created: number; okRows: number; problemRows: number; fileProblems: string[]; rows: BulkRow[] }
+
 export interface AuditEntry { id: string; productId: string; actorId: string; action: string; changes: Record<string, { before: string | null; after: string | null }>; occurredAt: string }
 
 const base = '/admin/catalog/products';
@@ -45,6 +48,14 @@ export const staffProductsApi = {
   publish: (id: string) => apiClient.patch<ProductDetail>(`${base}/${id}/publish`).then((r) => r.data),
   archive: (id: string) => apiClient.patch<ProductDetail>(`${base}/${id}/archive`).then((r) => r.data),
   history: (id: string, limit = 50) => apiClient.get<AuditEntry[]>(`${base}/${id}/history`, { params: { limit } }).then((r) => r.data),
+
+  bulkTemplate: () => apiClient.get<Blob>(`${base}/bulk/template`, { responseType: 'blob' }).then((r) => r.data),
+  /** commit=false only checks the file and reports every row; commit=true creates the drafts when the file has no problems. */
+  bulk: (file: File, commit: boolean) => {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return apiClient.post<BulkReport>(`${base}/bulk`, form, { params: { commit }, headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data);
+  },
 
   photos: (id: string) => apiClient.get<Photos>(`${base}/${id}/media`).then((r) => r.data),
   uploadPhoto: (id: string, file: File, scope: 'FAMILY' | 'VARIANT', altText?: string) => {
