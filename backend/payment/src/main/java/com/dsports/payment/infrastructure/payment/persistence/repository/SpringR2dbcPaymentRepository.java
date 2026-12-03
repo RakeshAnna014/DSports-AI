@@ -11,6 +11,7 @@ import java.util.UUID;
 @Repository
 public interface SpringR2dbcPaymentRepository extends R2dbcRepository<PaymentEntity, UUID> {
     Mono<PaymentEntity> findByPaymentReference(String paymentReference);
+    Mono<PaymentEntity> findFirstByGatewayReferenceOrderByCreatedAtDesc(String gatewayReference);
     Flux<PaymentEntity> findByOrderIdOrderByCreatedAtDesc(UUID orderId);
     Flux<PaymentEntity> findByUserIdOrderByCreatedAtDesc(UUID userId);
 }

@@ -45,6 +45,11 @@ public class PaymentR2dbcRepositoryAdapter implements PaymentRepository {
     }
 
     @Override
+    public Mono<Payment> findByGatewayReference(String gatewayReference) {
+        return paymentRepo.findFirstByGatewayReferenceOrderByCreatedAtDesc(gatewayReference).map(PaymentEntityMapper::toDomain);
+    }
+
+    @Override
     public Flux<Payment> findByOrderId(UUID orderId) {
         return paymentRepo.findByOrderIdOrderByCreatedAtDesc(orderId)
             .map(PaymentEntityMapper::toDomain);

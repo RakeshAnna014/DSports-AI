@@ -12,6 +12,7 @@ public interface PaymentRepository {
     Mono<Payment> findById(PaymentId id);
     Mono<Payment> findByPaymentReference(PaymentReference paymentReference);
     /** All payment attempts for an order, newest first. */
+    Mono<Payment> findByGatewayReference(String gatewayReference);
     Flux<Payment> findByOrderId(UUID orderId);
     Flux<Payment> findByUserId(UUID userId);
     Mono<Void> save(Payment payment);

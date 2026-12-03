@@ -5,6 +5,7 @@ import com.dsports.payment.domain.payment.model.Money;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -22,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@code payment.mock.mode}, {@code payment.mock.capture-mode}, {@code payment.mock.refund-mode}.
  */
 @Component
+@ConditionalOnProperty(name = "payment.gateway", havingValue = "mock", matchIfMissing = true)
 public class MockPaymentGateway implements PaymentGateway {
     private static final Logger log = LoggerFactory.getLogger(MockPaymentGateway.class);
     private static final Duration LATENCY = Duration.ofMillis(100);
