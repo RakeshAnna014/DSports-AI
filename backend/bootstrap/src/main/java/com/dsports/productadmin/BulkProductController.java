@@ -1,7 +1,7 @@
 package com.dsports.productadmin;
 
 import com.dsports.productadmin.BulkProductService.Report;
-import com.dsports.security.ratelimit.FixedWindowRateLimiter;
+import com.dsports.security.ratelimit.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,7 +25,6 @@ import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.time.Duration;
 import java.util.UUID;
 
@@ -40,11 +39,11 @@ public class BulkProductController {
     static final int IMPORTS_PER_HOUR = 20;
 
     private final BulkProductService service;
-    private final FixedWindowRateLimiter limiter;
+    private final RateLimiter limiter;
 
-    public BulkProductController(BulkProductService service, Clock clock) {
+    public BulkProductController(BulkProductService service, RateLimiter limiter) {
         this.service = service;
-        this.limiter = new FixedWindowRateLimiter(clock);
+        this.limiter = limiter;
     }
 
     @GetMapping(path = "/template", produces = "text/csv")
@@ -65,24 +64,24 @@ public class BulkProductController {
             + "a file with any problem creates nothing. Up to 200 rows and 1 MB. Photos are added later in the wizard.")
     public Mono<Report> upload(Authentication authentication, @RequestParam(defaultValue = "false") boolean commit, @RequestPart("file") Mono<FilePart> file) {
         var actor = actor(authentication);
-        if (commit) {
-            var decision = limiter.tryAcquire("bulk-import:" + actor, IMPORTS_PER_HOUR, Duration.ofHours(1));
+        var gate = commit ? limiter.tryAcquire("bulk-import:" + actor, IMPORTS_PER_HOUR, Duration.ofHours(1)) : Mono.just(new RateLimiter.Decision(true, 0));
+        return gate.flatMap(decision -> {
             if (!decision.allowed()) {
-                return Mono.error(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "You have imported many files in the last hour. Please try again later."));
+                return Mono.<Report>error(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "You have imported many files in the last hour. Please try again later."));
             }
-        }
-        return file.switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a CSV file.")))
-            .flatMap(part -> DataBufferUtils.join(part.content(), BulkProductCsv.MAX_BYTES + 1).map(buffer -> {
-                try {
-                    var bytes = new byte[buffer.readableByteCount()];
-                    buffer.read(bytes);
-                    return bytes;
-                } finally {
-                    DataBufferUtils.release(buffer);
-                }
-            }))
-            .flatMap(bytes -> service.run(actor, bytes, commit))
-            .onErrorMap(DataBufferLimitException.class, e -> new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "The file is larger than 1 MB. Split it into smaller files."));
+            return file.switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a CSV file.")))
+                .flatMap(part -> DataBufferUtils.join(part.content(), BulkProductCsv.MAX_BYTES + 1).map(buffer -> {
+                    try {
+                        var bytes = new byte[buffer.readableByteCount()];
+                        buffer.read(bytes);
+                        return bytes;
+                    } finally {
+                        DataBufferUtils.release(buffer);
+                    }
+                }))
+                .flatMap(bytes -> service.run(actor, bytes, commit))
+                .onErrorMap(DataBufferLimitException.class, e -> new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "The file is larger than 1 MB. Split it into smaller files."));
+        });
     }
 
     private static UUID actor(Authentication authentication) {

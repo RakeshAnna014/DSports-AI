@@ -1,16 +1,16 @@
 package com.dsports.security.ratelimit;
 
+import reactor.core.publisher.Mono;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * In-memory fixed-window limiter. It is a POC/single-instance control: with several backend replicas each one counts separately, so the real
- * limit is (replicas x limit). A production deployment needs a shared store (for example Redis) or an API gateway; see docs/SECURITY.md.
+ * In-memory fixed-window limiter (app.rate-limit.store=memory, the default). With several backend replicas each one counts separately, so the real
+ * limit is (replicas x limit); use app.rate-limit.store=postgres (PostgresRateLimiter) when more than one instance runs. See docs/SECURITY.md.
  */
-public final class FixedWindowRateLimiter {
-
-    public record Decision(boolean allowed, long retryAfterSeconds) {}
+public final class FixedWindowRateLimiter implements RateLimiter {
 
     private record Window(long startMillis, int count) {}
 
@@ -23,8 +23,13 @@ public final class FixedWindowRateLimiter {
         this.clock = clock;
     }
 
+    @Override
+    public Mono<Decision> tryAcquire(String key, int limit, Duration window) {
+        return Mono.just(acquire(key, limit, window));
+    }
+
     /** Counts one request for {@code key}; allowed while at most {@code limit} requests were seen in the current {@code window}. */
-    public Decision tryAcquire(String key, int limit, Duration window) {
+    Decision acquire(String key, int limit, Duration window) {
         long now = clock.millis();
         long span = window.toMillis();
         var result = new Decision[1];

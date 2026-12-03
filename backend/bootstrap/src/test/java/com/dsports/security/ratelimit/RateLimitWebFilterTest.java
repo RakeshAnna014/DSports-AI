@@ -31,7 +31,7 @@ class RateLimitWebFilterTest {
 
     private final MutableClock clock = new MutableClock();
     private final AtomicInteger reached = new AtomicInteger();
-    private final RateLimitWebFilter filter = new RateLimitWebFilter(new ObjectMapper().findAndRegisterModules(), clock, 3, 2, 2);
+    private final RateLimitWebFilter filter = new RateLimitWebFilter(new ObjectMapper().findAndRegisterModules(), new FixedWindowRateLimiter(clock), 3, 2, 2);
 
     private MockServerWebExchange post(String path, String ip, String... headers) {
         var b = MockServerHttpRequest.post(path).remoteAddress(new InetSocketAddress(ip, 5555));
@@ -99,10 +99,10 @@ class RateLimitWebFilterTest {
     @Test
     void the_limiter_itself_counts_exactly_and_cleans_up() {
         var l = new FixedWindowRateLimiter(clock);
-        for (int i = 0; i < 5; i++) assertThat(l.tryAcquire("k", 5, Duration.ofMinutes(1)).allowed()).isTrue();
-        var denied = l.tryAcquire("k", 5, Duration.ofMinutes(1));
+        for (int i = 0; i < 5; i++) assertThat(l.acquire("k", 5, Duration.ofMinutes(1)).allowed()).isTrue();
+        var denied = l.acquire("k", 5, Duration.ofMinutes(1));
         assertThat(denied.allowed()).isFalse();
         assertThat(denied.retryAfterSeconds()).isBetween(1L, 60L);
-        assertThat(l.tryAcquire("zero", 0, Duration.ofMinutes(1)).allowed()).isFalse();             // a limit of 0 blocks everything
+        assertThat(l.acquire("zero", 0, Duration.ofMinutes(1)).allowed()).isFalse();             // a limit of 0 blocks everything
     }
 }

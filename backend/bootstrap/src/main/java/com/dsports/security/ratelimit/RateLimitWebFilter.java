@@ -18,7 +18,6 @@ import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 import reactor.core.publisher.Mono;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 
@@ -42,16 +41,16 @@ public class RateLimitWebFilter implements WebFilter {
 
     private record Rule(String name, HttpMethod method, PathPattern path, Scope scope, int limit) {}
 
-    private final FixedWindowRateLimiter limiter;
+    private final RateLimiter limiter;
     private final ObjectMapper mapper;
     private final Duration window = Duration.ofMinutes(1);
     private final List<Rule> rules;
 
-    public RateLimitWebFilter(ObjectMapper mapper, Clock clock,
+    public RateLimitWebFilter(ObjectMapper mapper, RateLimiter limiter,
                               @Value("${app.rate-limit.auth-per-minute:20}") int authPerMinute,
                               @Value("${app.rate-limit.tickets-per-minute:10}") int ticketsPerMinute,
                               @Value("${app.rate-limit.community-posts-per-minute:5}") int communityPostsPerMinute) {
-        this.limiter = new FixedWindowRateLimiter(clock);
+        this.limiter = limiter;
         this.mapper = mapper;
         this.rules = List.of(
             new Rule("auth", HttpMethod.POST, PARSER.parse("/api/auth/{action:login|register|refresh}"), Scope.CLIENT, authPerMinute),
@@ -68,8 +67,7 @@ public class RateLimitWebFilter implements WebFilter {
             if (request.getMethod() != rule.method() || !rule.path().matches(request.getPath().pathWithinApplication())) {
                 continue;
             }
-            return key(exchange, rule).flatMap(key -> {
-                var decision = limiter.tryAcquire(rule.name() + ":" + key, rule.limit(), window);
+            return key(exchange, rule).flatMap(key -> limiter.tryAcquire(rule.name() + ":" + key, rule.limit(), window)).flatMap(decision -> {
                 if (decision.allowed()) {
                     return chain.filter(exchange);
                 }

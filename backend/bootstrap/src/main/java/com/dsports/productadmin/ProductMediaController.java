@@ -5,7 +5,7 @@ import com.dsports.catalog.media.MediaRejectedException;
 import com.dsports.catalog.media.ProductMedia;
 import com.dsports.catalog.media.ProductMedia.Scope;
 import com.dsports.catalog.media.ProductMediaService;
-import com.dsports.security.ratelimit.FixedWindowRateLimiter;
+import com.dsports.security.ratelimit.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -37,7 +37,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -54,11 +53,11 @@ public class ProductMediaController {
     private static final long MAX_REQUEST_BYTES = ImageProcessor.MAX_BYTES + 256L * 1024;
 
     private final ProductMediaService service;
-    private final FixedWindowRateLimiter limiter;
+    private final RateLimiter limiter;
 
-    public ProductMediaController(ProductMediaService service, Clock clock) {
+    public ProductMediaController(ProductMediaService service, RateLimiter limiter) {
         this.service = service;
-        this.limiter = new FixedWindowRateLimiter(clock);
+        this.limiter = limiter;
     }
 
     public record PhotoView(UUID id, String scope, String altText, boolean main, int displayOrder, int width, int height,
@@ -96,26 +95,27 @@ public class ProductMediaController {
                                   @RequestPart("file") Mono<FilePart> file,
                                   @RequestPart(value = "alt", required = false) String alt) {
         var actor = actor(authentication);
-        var decision = limiter.tryAcquire("media-upload:" + actor, UPLOADS_PER_HOUR, Duration.ofHours(1));
-        if (!decision.allowed()) {
-            return Mono.error(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "You have uploaded a lot of photos in the last hour. Please try again in about " + Math.max(1, decision.retryAfterSeconds() / 60) + " minutes."));
-        }
-        if (contentLength > MAX_REQUEST_BYTES) {
-            return Mono.error(new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "That photo is larger than 5 MB. Please choose a smaller one."));
-        }
-        return file.switchIfEmpty(Mono.error(new MediaRejectedException("Choose a photo to upload.")))
-            .flatMap(part -> DataBufferUtils.join(part.content(), ImageProcessor.MAX_BYTES + 1).map(buffer -> {
-                try {
-                    var bytes = new byte[buffer.readableByteCount()];
-                    buffer.read(bytes);
-                    return bytes;
-                } finally {
-                    DataBufferUtils.release(buffer);
-                }
-            }))
-            .flatMap(bytes -> service.upload(actor, productId, scope, bytes, alt))
-            .map(PhotoView::of)
-            .onErrorMap(ProductMediaController::friendly);
+        return limiter.tryAcquire("media-upload:" + actor, UPLOADS_PER_HOUR, Duration.ofHours(1)).flatMap(decision -> {
+            if (!decision.allowed()) {
+                return Mono.<PhotoView>error(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "You have uploaded a lot of photos in the last hour. Please try again in about " + Math.max(1, decision.retryAfterSeconds() / 60) + " minutes."));
+            }
+            if (contentLength > MAX_REQUEST_BYTES) {
+                return Mono.<PhotoView>error(new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "That photo is larger than 5 MB. Please choose a smaller one."));
+            }
+            return file.switchIfEmpty(Mono.error(new MediaRejectedException("Choose a photo to upload.")))
+                .flatMap(part -> DataBufferUtils.join(part.content(), ImageProcessor.MAX_BYTES + 1).map(buffer -> {
+                    try {
+                        var bytes = new byte[buffer.readableByteCount()];
+                        buffer.read(bytes);
+                        return bytes;
+                    } finally {
+                        DataBufferUtils.release(buffer);
+                    }
+                }))
+                .flatMap(bytes -> service.upload(actor, productId, scope, bytes, alt))
+                .map(PhotoView::of)
+                .onErrorMap(ProductMediaController::friendly);
+        });
     }
 
     @PatchMapping("/{mediaId}")

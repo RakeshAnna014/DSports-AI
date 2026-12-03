@@ -104,8 +104,9 @@ app:
     orphan-grace: ${MEDIA_ORPHAN_GRACE:PT1H}                # stored files younger than this are never treated as orphans
     cleanup-interval: ${MEDIA_CLEANUP_INTERVAL:3600000}
     cleanup-initial-delay: ${MEDIA_CLEANUP_INITIAL_DELAY:300000}
-  rate-limit:                      # in-memory, per instance (see docs/SECURITY.md); set enabled=false to switch the filter off
+  rate-limit:                      # store=memory is per instance, store=postgres is shared by every replica (see docs/SECURITY.md); enabled=false switches the filter off
     enabled: ${RATE_LIMIT_ENABLED:true}
+    store: ${RATE_LIMIT_STORE:memory}                          # memory | postgres
     auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:20}          # login/register/refresh per client address
     tickets-per-minute: ${RATE_LIMIT_TICKETS_PER_MINUTE:10}    # ticket creation per authenticated user (messages: 3x)
   support:
