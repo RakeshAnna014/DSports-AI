@@ -73,6 +73,7 @@ class RefreshTokenUseCaseTest {
         when(tokenProvider.generateRefreshToken()).thenReturn("new-refresh-token");
         when(tokenProvider.getRefreshTokenExpiration()).thenReturn(Duration.ofDays(7));
         when(refreshTokenRepository.save(any())).thenReturn(Mono.empty());
+        when(refreshTokenRepository.claim(validToken.getId())).thenReturn(Mono.just(true));
 
         var command = new RefreshTokenCommand(RAW_TOKEN);
         StepVerifier.create(refreshTokenUseCase.execute(command))
@@ -83,7 +84,30 @@ class RefreshTokenUseCaseTest {
                 })
                 .verifyComplete();
 
-        verify(refreshTokenRepository, times(2)).save(any(RefreshToken.class));
+        verify(refreshTokenRepository, times(1)).save(any(RefreshToken.class));
+    }
+
+    @Test
+    void aTokenLostToAConcurrentRefreshIsTreatedAsReuseAndNothingNewIsIssued() {
+        when(refreshTokenHasher.hash(RAW_TOKEN)).thenReturn(HASHED_TOKEN);
+        when(refreshTokenHasher.hash("new-refresh-token")).thenReturn("new-hashed-token");
+        when(refreshTokenRepository.findByToken(HASHED_TOKEN)).thenReturn(Mono.just(validToken));
+        when(userRepository.findById(USER_ID)).thenReturn(Mono.just(activeUser));
+        when(tokenProvider.generateAccessToken(activeUser)).thenReturn("new-access-token");
+        when(tokenProvider.generateRefreshToken()).thenReturn("new-refresh-token");
+        when(tokenProvider.getRefreshTokenExpiration()).thenReturn(Duration.ofDays(7));
+        when(refreshTokenRepository.claim(validToken.getId())).thenReturn(Mono.just(false));
+        when(refreshTokenRepository.revokeByUserId(any())).thenReturn(Mono.empty());
+
+        StepVerifier.create(refreshTokenUseCase.execute(new RefreshTokenCommand(RAW_TOKEN)))
+                .assertNext(result -> {
+                    assertThat(result.success()).isFalse();
+                    assertThat(result.failureReason()).isEqualTo(RefreshFailureReason.TOKEN_REVOKED);
+                })
+                .verifyComplete();
+
+        verify(refreshTokenRepository, never()).save(any());
+        verify(refreshTokenRepository).revokeByUserId(any());
     }
 
     @Test

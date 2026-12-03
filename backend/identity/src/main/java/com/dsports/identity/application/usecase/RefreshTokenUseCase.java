@@ -57,8 +57,6 @@ public class RefreshTokenUseCase {
                                     return Mono.just(RefreshTokenResult.failure(RefreshFailureReason.USER_LOCKED));
                                 }
 
-                                storedToken.revoke();
-
                                 var newAccessToken = tokenProvider.generateAccessToken(user);
                                 var newRawRefreshToken = tokenProvider.generateRefreshToken();
                                 var newHashedToken = refreshTokenHasher.hash(newRawRefreshToken);
@@ -69,9 +67,14 @@ public class RefreshTokenUseCase {
                                         storedToken.getDeviceName(), storedToken.getUserAgent(),
                                         storedToken.getIpAddress());
 
-                                return refreshTokenRepository.save(storedToken)
-                                        .then(refreshTokenRepository.save(newRefreshToken))
-                                        .thenReturn(RefreshTokenResult.success(newAccessToken, newRawRefreshToken));
+                                // The old token is claimed atomically: when two requests present the same token at once only one wins, the other is treated as reuse
+                                // (every token of the user is revoked), so a stolen token cannot fork the session.
+                                return refreshTokenRepository.claim(storedToken.getId())
+                                        .flatMap(claimed -> claimed
+                                                ? refreshTokenRepository.save(newRefreshToken)
+                                                        .thenReturn(RefreshTokenResult.success(newAccessToken, newRawRefreshToken))
+                                                : revokeAllForUser(storedToken.getUserId())
+                                                        .thenReturn(RefreshTokenResult.failure(RefreshFailureReason.TOKEN_REVOKED)));
                             })
                             .switchIfEmpty(Mono.just(RefreshTokenResult.failure(RefreshFailureReason.USER_NOT_FOUND)));
                 })

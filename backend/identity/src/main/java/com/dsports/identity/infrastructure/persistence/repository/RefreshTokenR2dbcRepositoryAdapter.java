@@ -61,6 +61,15 @@ public class RefreshTokenR2dbcRepositoryAdapter implements RefreshTokenRepositor
     }
 
     @Override
+    public Mono<Boolean> claim(RefreshTokenId id) {
+        return databaseClient.sql("UPDATE refresh_tokens SET revoked = TRUE, last_used_at = now() WHERE id = :id AND revoked = FALSE")
+                .bind("id", id.value())
+                .fetch()
+                .rowsUpdated()
+                .map(rows -> rows == 1);
+    }
+
+    @Override
     public Mono<Void> revokeByUserId(UserId userId) {
         return databaseClient.sql("""
                         UPDATE refresh_tokens SET revoked = TRUE WHERE user_id = :userId
