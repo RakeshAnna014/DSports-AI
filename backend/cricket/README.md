@@ -52,3 +52,6 @@ Rules in force: only the creator and scorers score (someone with only a team in 
 * **Invites:** single use, 48 hours (`app.cricket.scorer-invite.ttl`), revocable, audited; the secret is shown once and only its SHA-256 hash is stored.
 * **Not built:** groups then knockout, forfeits, entry fees.
 
+## Community (ADR-025)
+
+"Looking for" posts (`/api/v1/community/posts`), one-note responses, reports, admin moderation (`/api/v1/admin/community/...`), follows and the feed. Browsing posts is public; everything else needs a sign-in. There is no messaging; links, e-mail addresses and phone numbers are refused in every free-text field. Limits: 5 open posts, 50 responses per post, 100 follows per person. Three different reporters hide a post until an admin reviews it. See `docs/adr/ADR-025-community-posts-and-follows.md`.

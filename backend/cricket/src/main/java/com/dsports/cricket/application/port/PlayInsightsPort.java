@@ -25,6 +25,9 @@ public interface PlayInsightsPort {
     /** Matches the team played that are over (completed, abandoned or no result), newest first. */
     Flux<FinishedMatch> finishedOfTeam(UUID teamId, int limit);
 
+    /** Over matches of any of these teams, newest first. */
+    Flux<FinishedMatch> finishedOfTeams(java.util.Collection<UUID> teamIds, int limit);
+
     /** Matches between these two teams that are over, newest first. */
     Flux<FinishedMatch> finishedBetween(UUID teamA, UUID teamB, int limit);
 

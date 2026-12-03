@@ -57,6 +57,8 @@ import TournamentsPage from '@/features/cricket/tournaments/TournamentsPage';
 import NewTournamentPage from '@/features/cricket/tournaments/NewTournamentPage';
 import TournamentPage from '@/features/cricket/tournaments/TournamentPage';
 import ScorerInvitePage from '@/features/cricket/tournaments/ScorerInvitePage';
+import CommunityPage from '@/features/community/CommunityPage';
+import AdminCommunityPage from '@/features/community/AdminCommunityPage';
 
 const router = createBrowserRouter([
   // Internal, business-facing area: its own layout (no storefront chrome). Access is enforced by the backend (ADMIN role) on every request.
@@ -100,6 +102,9 @@ const router = createBrowserRouter([
       { path: '/tournaments/new', element: <NewTournamentPage /> },
       { path: '/tournaments/:id', element: <TournamentPage /> },
       { path: '/scorer-invite', element: <ScorerInvitePage /> },
+      // Community: reading the "Looking for" posts is public; posting, responding, following and the feed need a sign-in (the server decides).
+      { path: '/community', element: <CommunityPage /> },
+      { path: '/admin/community', element: <AdminCommunityPage /> },
       { path: '/p/:id', element: <PlayerStatsPage /> },
       { path: '/matches', element: <MatchesPage /> },
       { path: '/matches/new', element: <NewMatchPage /> },

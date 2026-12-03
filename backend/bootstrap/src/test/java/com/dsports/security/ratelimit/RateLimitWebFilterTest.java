@@ -31,7 +31,7 @@ class RateLimitWebFilterTest {
 
     private final MutableClock clock = new MutableClock();
     private final AtomicInteger reached = new AtomicInteger();
-    private final RateLimitWebFilter filter = new RateLimitWebFilter(new ObjectMapper().findAndRegisterModules(), clock, 3, 2);
+    private final RateLimitWebFilter filter = new RateLimitWebFilter(new ObjectMapper().findAndRegisterModules(), clock, 3, 2, 2);
 
     private MockServerWebExchange post(String path, String ip, String... headers) {
         var b = MockServerHttpRequest.post(path).remoteAddress(new InetSocketAddress(ip, 5555));
@@ -84,6 +84,16 @@ class RateLimitWebFilterTest {
         for (int i = 0; i < 2; i++) assertThat(call(post("/api/v1/support/cases", "10.0.0.7").mutate().principal(Mono.just(alice)).build())).isEqualTo(HttpStatus.OK);
         assertThat(call(post("/api/v1/support/cases", "10.0.0.7").mutate().principal(Mono.just(alice)).build())).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         assertThat(call(post("/api/v1/support/cases", "10.0.0.7").mutate().principal(Mono.just(bob)).build())).isEqualTo(HttpStatus.OK);   // same address, other user
+    }
+
+    @Test
+    void community_posts_are_limited_per_user_and_responses_and_reports_have_their_own_larger_limit() {
+        Principal alice = () -> "alice", bob = () -> "bob";
+        for (int i = 0; i < 2; i++) assertThat(call(post("/api/v1/community/posts", "10.0.0.7").mutate().principal(Mono.just(alice)).build())).isEqualTo(HttpStatus.OK);
+        assertThat(call(post("/api/v1/community/posts", "10.0.0.7").mutate().principal(Mono.just(alice)).build())).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(call(post("/api/v1/community/posts", "10.0.0.7").mutate().principal(Mono.just(bob)).build())).isEqualTo(HttpStatus.OK);
+        for (int i = 0; i < 8; i++) assertThat(call(post("/api/v1/community/posts/abc/report", "10.0.0.7").mutate().principal(Mono.just(alice)).build())).isEqualTo(HttpStatus.OK);
+        assertThat(call(post("/api/v1/community/posts/abc/respond", "10.0.0.7").mutate().principal(Mono.just(alice)).build())).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
     }
 
     @Test

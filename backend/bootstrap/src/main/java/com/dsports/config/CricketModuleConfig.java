@@ -185,6 +185,17 @@ public class CricketModuleConfig {
     }
 
     @Bean
+    public com.dsports.cricket.application.port.CommunityRepository communityRepository(DatabaseClient databaseClient) {
+        return new com.dsports.cricket.infrastructure.persistence.CommunityR2dbcRepositoryAdapter(databaseClient);
+    }
+
+    @Bean
+    public com.dsports.cricket.application.usecase.CommunityUseCase communityUseCase(com.dsports.cricket.application.port.CommunityRepository communityRepository, TeamRepository teamRepository,
+            com.dsports.cricket.application.usecase.PlayInsightsUseCase playInsightsUseCase, Clock clock) {
+        return new com.dsports.cricket.application.usecase.CommunityUseCase(communityRepository, teamRepository, playInsightsUseCase, clock);
+    }
+
+    @Bean
     public com.dsports.cricket.application.port.PlayInsightsPort playInsightsPort(DatabaseClient databaseClient) {
         return new com.dsports.cricket.infrastructure.persistence.PlayInsightsR2dbcAdapter(databaseClient);
     }

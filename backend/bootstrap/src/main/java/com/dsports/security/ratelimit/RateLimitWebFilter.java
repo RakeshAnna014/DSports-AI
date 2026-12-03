@@ -49,13 +49,16 @@ public class RateLimitWebFilter implements WebFilter {
 
     public RateLimitWebFilter(ObjectMapper mapper, Clock clock,
                               @Value("${app.rate-limit.auth-per-minute:20}") int authPerMinute,
-                              @Value("${app.rate-limit.tickets-per-minute:10}") int ticketsPerMinute) {
+                              @Value("${app.rate-limit.tickets-per-minute:10}") int ticketsPerMinute,
+                              @Value("${app.rate-limit.community-posts-per-minute:5}") int communityPostsPerMinute) {
         this.limiter = new FixedWindowRateLimiter(clock);
         this.mapper = mapper;
         this.rules = List.of(
             new Rule("auth", HttpMethod.POST, PARSER.parse("/api/auth/{action:login|register|refresh}"), Scope.CLIENT, authPerMinute),
             new Rule("ticket", HttpMethod.POST, PARSER.parse("/api/v1/support/cases"), Scope.USER, ticketsPerMinute),
-            new Rule("ticket-message", HttpMethod.POST, PARSER.parse("/api/v1/support/cases/*/{action:messages|escalate|reopen}"), Scope.USER, ticketsPerMinute * 3));
+            new Rule("ticket-message", HttpMethod.POST, PARSER.parse("/api/v1/support/cases/*/{action:messages|escalate|reopen}"), Scope.USER, ticketsPerMinute * 3),
+            new Rule("community-post", HttpMethod.POST, PARSER.parse("/api/v1/community/posts"), Scope.USER, communityPostsPerMinute),
+            new Rule("community-act", HttpMethod.POST, PARSER.parse("/api/v1/community/posts/*/{action:respond|report}"), Scope.USER, communityPostsPerMinute * 4));
     }
 
     @Override

@@ -34,6 +34,15 @@ public class PlayInsightsR2dbcAdapter implements PlayInsightsPort {
     }
 
     @Override
+    public Flux<FinishedMatch> finishedOfTeams(java.util.Collection<UUID> teamIds, int limit) {
+        if (teamIds.isEmpty()) {
+            return Flux.empty();
+        }
+        return db.sql("SELECT id, team_a_id, team_b_id, status, updated_at FROM matches WHERE (team_a_id = ANY(:ids) OR team_b_id = ANY(:ids)) AND " + OVER + " ORDER BY updated_at DESC, id LIMIT :l")
+            .bind("ids", teamIds.toArray(UUID[]::new)).bind("l", Math.max(1, Math.min(limit, 100))).map((r, m) -> match(r)).all();
+    }
+
+    @Override
     public Flux<FinishedMatch> finishedBetween(UUID teamA, UUID teamB, int limit) {
         return db.sql("SELECT id, team_a_id, team_b_id, status, updated_at FROM matches WHERE ((team_a_id = :a AND team_b_id = :b) OR (team_a_id = :b AND team_b_id = :a)) AND " + OVER
                 + " ORDER BY updated_at DESC, id LIMIT :l")

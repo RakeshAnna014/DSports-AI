@@ -21,6 +21,7 @@ const NAV = [
   { label: 'Courts', to: '/venues' },
   { label: 'Live cricket', to: '/live' },
   { label: 'Tournaments', to: '/tournaments' },
+  { label: 'Community', to: '/community' },
   { label: 'AI Shop', to: '/ai' },
   { label: 'Orders', to: '/orders' },
   { label: 'Track', to: '/track' },
@@ -73,6 +74,7 @@ const Header = () => {
                 <MenuItem onClick={() => goto('/admin/ground-owners')} data-testid="admin-ground-owners">Ground owners</MenuItem>
                 <MenuItem onClick={() => goto('/admin/venues')} data-testid="admin-venues">Venues</MenuItem>
                 <MenuItem onClick={() => goto('/admin/sports')} data-testid="admin-sports">Sports</MenuItem>
+                <MenuItem onClick={() => goto('/admin/community')} data-testid="admin-community">Community reports</MenuItem>
                 <MenuItem onClick={() => goto('/staff/products')} data-testid="admin-products">Products</MenuItem>
                 <MenuItem onClick={() => goto('/admin/catalog-managers')} data-testid="admin-catalog-managers">Catalog managers</MenuItem>
                 <Divider />

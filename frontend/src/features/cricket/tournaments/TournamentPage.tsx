@@ -8,6 +8,8 @@ import { EmojiEvents } from '@mui/icons-material';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { tournamentsApi, type BoardEntry, type Fixture, type Tournament } from '@/api/tournaments';
 import { EmptyState, ErrorState } from '@/components/common/States';
+import { communityApi } from '@/api/community';
+import { useAuthStore } from '@/store/authStore';
 import OrganisePanel from './OrganisePanel';
 import ScorerInviteDialog from './ScorerInviteDialog';
 import { FORMAT_LABEL, STATUS_LABEL, formatNrr, tournamentError } from './tournamentError';
@@ -15,7 +17,24 @@ import { FORMAT_LABEL, STATUS_LABEL, formatNrr, tournamentError } from './tourna
 const dateText = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { dateStyle: 'medium' }) : null);
 const STATE_LABEL: Record<Fixture['state'], string> = { UPCOMING: 'To play', LIVE: 'Live', FINISHED: 'Finished', NEEDS_DECISION: 'Needs your decision', BYE: 'Bye' };
 
+/** Follow or unfollow a team (signed in only). Followed teams' finished matches appear in the community feed. */
+const FollowTeam = ({ teamId, name, followed }: { teamId: string; name: string; followed: boolean }) => {
+  const qc = useQueryClient();
+  const toggle = useMutation({
+    mutationFn: () => (followed ? communityApi.unfollow('TEAM', teamId) : communityApi.follow('TEAM', teamId)),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['community'] }),
+  });
+  return (
+    <Button size="small" sx={{ ml: 1 }} variant={followed ? 'contained' : 'outlined'} disabled={toggle.isPending} onClick={() => toggle.mutate()} aria-label={`${followed ? 'Unfollow' : 'Follow'} ${name}`} data-testid="follow-team">
+      {followed ? 'Following' : 'Follow'}
+    </Button>
+  );
+};
+
 const StandingsTab = ({ id }: { id: string }) => {
+  const { isAuthenticated } = useAuthStore();
+  const follows = useQuery({ queryKey: ['community', 'follows'], queryFn: communityApi.follows, enabled: isAuthenticated });
+  const followedIds = new Set((follows.data ?? []).filter((f) => f.type === 'TEAM').map((f) => f.targetId));
   const table = useQuery({ queryKey: ['tournament-table', id], queryFn: () => tournamentsApi.table(id), refetchInterval: 20000 });
   if (table.isError) return <ErrorState body="We couldn't load the table." onRetry={() => void table.refetch()} />;
   if (!table.data) return <Skeleton variant="rounded" height={140} />;
@@ -33,7 +52,7 @@ const StandingsTab = ({ id }: { id: string }) => {
           <TableBody>
             {table.data.rows.map((r) => (
               <TableRow key={r.team.id} data-testid="standing-row">
-                <TableCell>{r.position}</TableCell><TableCell sx={{ fontWeight: 700 }}>{r.team.name}</TableCell><TableCell align="right">{r.played}</TableCell><TableCell align="right">{r.won}</TableCell>
+                <TableCell>{r.position}</TableCell><TableCell sx={{ fontWeight: 700 }}>{r.team.name}{isAuthenticated && <FollowTeam teamId={r.team.id} name={r.team.name} followed={followedIds.has(r.team.id)} />}</TableCell><TableCell align="right">{r.played}</TableCell><TableCell align="right">{r.won}</TableCell>
                 <TableCell align="right">{r.lost}</TableCell><TableCell align="right">{r.tied}</TableCell><TableCell align="right">{r.noResult}</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>{r.points}</TableCell><TableCell align="right">{formatNrr(r.netRunRate)}</TableCell>
               </TableRow>

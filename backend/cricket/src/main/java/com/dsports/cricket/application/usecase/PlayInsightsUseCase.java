@@ -132,6 +132,18 @@ public class PlayInsightsUseCase {
             })));
     }
 
+    public record FeedResult(UUID matchId, String teamA, String teamB, String text, Instant at) {
+    }
+
+    /** The latest finished matches of these teams, worded the same way as everywhere else. Used by the follow feed; the caller has already checked the teams may be followed. */
+    public Flux<FeedResult> feedResults(java.util.Collection<UUID> teamIds, int limit) {
+        return port.finishedOfTeams(teamIds, limit).collectList().flatMap(finished -> outcomes(finished).flatMap(results -> {
+            var ids = finished.stream().flatMap(m -> java.util.stream.Stream.of(m.teamA(), m.teamB())).collect(Collectors.toSet());
+            return Flux.fromIterable(ids).concatMap(teams::findById).collectMap(Team::getId, Team::getName).map(names -> finished.stream()
+                .map(m -> new FeedResult(m.matchId(), names.get(m.teamA()), names.get(m.teamB()), results.get(m.matchId()).text(names), m.at())).toList());
+        })).flatMapMany(Flux::fromIterable);
+    }
+
     // ---- helpers ----
 
     /** The caller must have at least one of these teams among the teams they can see; the first visible one is returned (its name is shown). */

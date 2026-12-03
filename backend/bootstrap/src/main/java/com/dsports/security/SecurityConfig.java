@@ -54,6 +54,12 @@ public class SecurityConfig {
                         // Cricket: the only public routes (a started match's scorecard and its analytics, a player's career statistics, and the live list). Anything else under /api/v1/matches (setup, scoring, "my matches") needs a sign-in.
                         .pathMatchers(HttpMethod.GET, "/api/v1/matches/*/scorecard", "/api/v1/matches/*/analytics", "/api/v1/matches/*/summary-facts", "/api/v1/players/*/stats").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/public/matches/live", "/api/v1/public/players").permitAll()
+                        // The public key set for verifying access tokens (empty in HS256 mode).
+                        .pathMatchers(HttpMethod.GET, "/.well-known/jwks.json").permitAll()
+                        // Razorpay calls this without a sign-in; it is verified by its signature header inside the controller (the route exists only when payment.gateway=razorpay).
+                        .pathMatchers(HttpMethod.POST, "/api/v1/payments/razorpay/webhook").permitAll()
+                        // Community: browsing open "Looking for" posts is public; posting, responding, reporting, following and the feed need a sign-in (the catch-all below).
+                        .pathMatchers(HttpMethod.GET, "/api/v1/community/posts").permitAll()
                         // Tournaments: reading a tournament, its fixtures, table, leaderboards and awards is public (names and figures only). "My tournaments" and every change need a sign-in.
                         .pathMatchers(HttpMethod.GET, "/api/v1/tournaments/mine").authenticated()
                         .pathMatchers(HttpMethod.GET, "/api/v1/tournaments", "/api/v1/tournaments/*", "/api/v1/tournaments/*/fixtures", "/api/v1/tournaments/*/table", "/api/v1/tournaments/*/leaderboards", "/api/v1/tournaments/*/awards").permitAll()

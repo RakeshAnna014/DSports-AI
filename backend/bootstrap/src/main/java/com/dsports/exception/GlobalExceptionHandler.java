@@ -462,6 +462,10 @@ public class GlobalExceptionHandler {
         Map.entry(CricketErrorCode.ROUND_NOT_FINISHED, HttpStatus.CONFLICT),
         Map.entry(CricketErrorCode.INVITE_NOT_FOUND, HttpStatus.NOT_FOUND),
         Map.entry(CricketErrorCode.INVITE_INVALID, HttpStatus.GONE),
+        Map.entry(CricketErrorCode.POST_NOT_FOUND, HttpStatus.NOT_FOUND),
+        Map.entry(CricketErrorCode.POST_CLOSED, HttpStatus.CONFLICT),
+        Map.entry(CricketErrorCode.COMMUNITY_LIMIT, HttpStatus.TOO_MANY_REQUESTS),
+        Map.entry(CricketErrorCode.ALREADY_DONE, HttpStatus.CONFLICT),
         Map.entry(CricketErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST),
         Map.entry(CricketErrorCode.INTERNAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR)
     );
