@@ -44,3 +44,11 @@ Tests: one class per area under `src/test/.../domain/rules` (dismissal table, co
 | Infrastructure | `ScoringR2dbcStore` (advisory lock, append, snapshot), `ScoringJsonCodec` |
 
 Rules in force: only the creator and scorers score (someone with only a team in the match gets 403, a stranger 404); every change carries a `clientEventId` and the `expectedSeq` the scorer saw; a retry of an accepted command is `replayed`; a stale seq is a `SCORE_CONFLICT`; a rule of cricket is a `422 SCORING_REJECTED`; undo voids and never deletes; the match is locked 24 hours after it first finished until an administrator unlocks it with a reason.
+
+## Tournaments and scorer invites (ADR-023)
+* **Tables:** `tournaments`, `tournament_teams`, `tournament_fixtures` (V65); `scorer_invites`, `scorer_invite_audit` (V66).
+* **Routes:** public `GET /api/v1/tournaments` (+ `/{id}`, `/fixtures`, `/table`, `/leaderboards`, `/awards`); signed in: create, `mine`, and, for the organiser only, update, add/remove team, make fixtures, next round, finish, decide a knockout match; scorer invites under `/api/v1/matches/{id}/scorer-invites` and `POST /api/v1/scorer-invites/redeem`.
+* **Rules:** a league (every pair once) or a knockout (seeded, byes, rounds from the winners); each fixture is an ordinary match created by the organiser; standings, leaderboards and awards are worked out on every read from the scored matches; the award formula and the minimum balls for strike rate and economy are configuration (`app.cricket.tournament.*`).
+* **Invites:** single use, 48 hours (`app.cricket.scorer-invite.ttl`), revocable, audited; the secret is shown once and only its SHA-256 hash is stored.
+* **Not built:** groups then knockout, forfeits, entry fees.
+

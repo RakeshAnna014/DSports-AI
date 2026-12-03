@@ -117,6 +117,9 @@ const TeamDetailPage = () => {
         </Paper>
       )}
 
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 3 }} data-testid="team-code-line">
+        Team code (share it with a tournament organiser so they can add this team): <Box component="span" sx={{ fontFamily: 'monospace', userSelect: 'all' }}>{t.id}</Box>
+      </Typography>
       <Dialog open={renaming} onClose={() => setRenaming(false)} fullWidth maxWidth="xs">
         <DialogTitle>Rename team</DialogTitle>
         <DialogContent>

@@ -20,6 +20,7 @@ const NAV = [
   { label: 'Products', to: '/products' },
   { label: 'Courts', to: '/venues' },
   { label: 'Live cricket', to: '/live' },
+  { label: 'Tournaments', to: '/tournaments' },
   { label: 'AI Shop', to: '/ai' },
   { label: 'Orders', to: '/orders' },
   { label: 'Track', to: '/track' },

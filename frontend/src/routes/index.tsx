@@ -53,6 +53,10 @@ import RefusedMessagesPage from '@/features/admin/RefusedMessagesPage';
 import StaffProductsPage from '@/features/staff-products/StaffProductsPage';
 import ProductWizardPage from '@/features/staff-products/ProductWizardPage';
 import BulkAddPage from '@/features/staff-products/BulkAddPage';
+import TournamentsPage from '@/features/cricket/tournaments/TournamentsPage';
+import NewTournamentPage from '@/features/cricket/tournaments/NewTournamentPage';
+import TournamentPage from '@/features/cricket/tournaments/TournamentPage';
+import ScorerInvitePage from '@/features/cricket/tournaments/ScorerInvitePage';
 
 const router = createBrowserRouter([
   // Internal, business-facing area: its own layout (no storefront chrome). Access is enforced by the backend (ADMIN role) on every request.
@@ -91,6 +95,11 @@ const router = createBrowserRouter([
       // Public, no sign-in: a started match's scorecard (the link people share) and the list of matches being played.
       { path: '/m/:id', element: <PublicScorecardPage /> },
       { path: '/live', element: <LiveMatchesPage /> },
+      // Tournaments: anyone can follow one; organising and scoring need a sign-in (the server decides who may change what).
+      { path: '/tournaments', element: <TournamentsPage /> },
+      { path: '/tournaments/new', element: <NewTournamentPage /> },
+      { path: '/tournaments/:id', element: <TournamentPage /> },
+      { path: '/scorer-invite', element: <ScorerInvitePage /> },
       { path: '/p/:id', element: <PlayerStatsPage /> },
       { path: '/matches', element: <MatchesPage /> },
       { path: '/matches/new', element: <NewMatchPage /> },
