@@ -1,6 +1,7 @@
 package com.dsports.payment.infrastructure.payment.persistence.mapper;
 
 import com.dsports.payment.domain.payment.model.Payment;
+import com.dsports.payment.domain.payment.model.PayableType;
 import com.dsports.payment.domain.payment.model.PaymentId;
 import com.dsports.payment.domain.payment.model.PaymentMethod;
 import com.dsports.payment.domain.payment.model.PaymentProvider;
@@ -18,6 +19,7 @@ public final class PaymentEntityMapper {
         entity.setId(payment.getId().value());
         entity.setPaymentReference(payment.getPaymentReference().value());
         entity.setOrderId(payment.getOrderId());
+        entity.setPayableType(payment.getPayableType().name());
         entity.setUserId(payment.getUserId());
         entity.setAmount(payment.getAmount());
         entity.setCurrency(payment.getCurrency());
@@ -53,7 +55,8 @@ public final class PaymentEntityMapper {
             entity.getRefundedAmount(),
             entity.getVersion(),
             entity.getCreatedAt(),
-            entity.getUpdatedAt()
+            entity.getUpdatedAt(),
+            entity.getPayableType() == null ? PayableType.ORDER : PayableType.valueOf(entity.getPayableType())
         );
     }
 }

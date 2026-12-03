@@ -22,4 +22,9 @@ public interface PaymentCompletionPort {
     default Mono<Boolean> complete(UUID orderId, UUID paymentId) {
         return completeOrder(orderId).thenReturn(true);
     }
+
+    /** The same, when the kind of thing paid for was stored with the payment and need not be guessed. */
+    default Mono<Boolean> complete(com.dsports.payment.domain.payment.model.PayableType type, UUID id, UUID paymentId) {
+        return complete(id, paymentId);
+    }
 }

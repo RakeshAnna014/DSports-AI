@@ -8,6 +8,7 @@ import com.dsports.payment.application.payment.port.PaymentGateway;
 import com.dsports.payment.application.payment.port.PaymentRepository;
 import com.dsports.payment.domain.payment.exception.PaymentDomainException;
 import com.dsports.payment.domain.payment.exception.PaymentErrorCode;
+import com.dsports.payment.domain.payment.model.PayableType;
 import com.dsports.payment.domain.payment.model.Payment;
 import com.dsports.payment.domain.payment.model.PaymentId;
 import com.dsports.payment.domain.payment.model.PaymentMethod;
@@ -77,8 +78,8 @@ class CapturePaymentUseCaseTest {
 
         when(paymentRepository.findById(payment.getId())).thenReturn(Mono.just(payment));
         when(paymentRepository.save(any())).thenReturn(Mono.empty());
-        when(orderPaymentPort.getOrderData(orderId, userId)).thenReturn(Mono.just(order("PENDING_PAYMENT")));
-        when(paymentCompletionPort.complete(orderId, payment.getId().value())).thenReturn(Mono.just(true));
+        when(orderPaymentPort.getPayable(PayableType.ORDER, orderId, userId)).thenReturn(Mono.just(order("PENDING_PAYMENT")));
+        when(paymentCompletionPort.complete(PayableType.ORDER, orderId, payment.getId().value())).thenReturn(Mono.just(true));
         when(outboxWriter.enqueue(any())).thenReturn(Mono.empty());
         when(paymentGateway.capturePayment("GW-1")).thenReturn(Mono.just(
             new PaymentGateway.GatewayResult(true, "TXN-CAP", "GW-1", "captured")));
@@ -90,7 +91,7 @@ class CapturePaymentUseCaseTest {
             .assertNext(result -> assertThat(result.status()).isEqualTo("SUCCESS"))
             .verifyComplete();
 
-        verify(paymentCompletionPort).complete(orderId, payment.getId().value());
+        verify(paymentCompletionPort).complete(PayableType.ORDER, orderId, payment.getId().value());
         var message = ArgumentCaptor.forClass(OutboxMessage.class);
         verify(outboxWriter).enqueue(message.capture());
         assertThat(message.getValue().type()).isEqualTo(OutboxMessageTypes.NOTIFY_PAYMENT_SUCCEEDED);
@@ -105,7 +106,7 @@ class CapturePaymentUseCaseTest {
             .assertNext(result -> assertThat(result.status()).isEqualTo("SUCCESS"))
             .verifyComplete();
         verify(paymentGateway, never()).capturePayment(any());
-        verify(paymentCompletionPort, never()).complete(any(), any());
+        verify(paymentCompletionPort, never()).complete(any(), any(), any());
     }
 
     @Test
@@ -119,7 +120,7 @@ class CapturePaymentUseCaseTest {
                 assertThat(result.failureReason()).isEqualTo("Insufficient funds");
             })
             .verifyComplete();
-        verify(paymentCompletionPort, never()).complete(any(), any());
+        verify(paymentCompletionPort, never()).complete(any(), any(), any());
         var message = ArgumentCaptor.forClass(OutboxMessage.class);
         verify(outboxWriter).enqueue(message.capture());
         assertThat(message.getValue().type()).isEqualTo(OutboxMessageTypes.NOTIFY_PAYMENT_FAILED);
@@ -133,7 +134,7 @@ class CapturePaymentUseCaseTest {
             .expectErrorMatches(e -> isCode(e, PaymentErrorCode.GATEWAY_TIMEOUT))
             .verify();
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PROCESSING);
-        verify(paymentCompletionPort, never()).complete(any(), any());
+        verify(paymentCompletionPort, never()).complete(any(), any(), any());
     }
 
     @Test
@@ -143,12 +144,12 @@ class CapturePaymentUseCaseTest {
         StepVerifier.create(useCase.execute(command()))
             .assertNext(result -> assertThat(result.status()).isEqualTo("SUCCESS"))
             .verifyComplete();
-        verify(paymentCompletionPort).complete(orderId, payment.getId().value());
+        verify(paymentCompletionPort).complete(PayableType.ORDER, orderId, payment.getId().value());
     }
 
     @Test
     void refusesCaptureWhenOrderIsNoLongerAwaitingPayment() {
-        when(orderPaymentPort.getOrderData(orderId, userId)).thenReturn(Mono.just(order("CANCELLED")));
+        when(orderPaymentPort.getPayable(PayableType.ORDER, orderId, userId)).thenReturn(Mono.just(order("CANCELLED")));
 
         StepVerifier.create(useCase.execute(command()))
             .expectErrorMatches(e -> isCode(e, PaymentErrorCode.ORDER_NOT_PAYABLE))
@@ -158,7 +159,7 @@ class CapturePaymentUseCaseTest {
 
     @Test
     void aPaymentWhoseItemIsNoLongerAvailableIsRecordedRefundedAndReportedAsAFailureNotASuccess() {
-        when(paymentCompletionPort.complete(orderId, payment.getId().value())).thenReturn(Mono.just(false));
+        when(paymentCompletionPort.complete(PayableType.ORDER, orderId, payment.getId().value())).thenReturn(Mono.just(false));
 
         StepVerifier.create(useCase.execute(command()))
             .expectErrorMatches(e -> isCode(e, PaymentErrorCode.PAID_ITEM_NO_LONGER_AVAILABLE))
@@ -171,7 +172,7 @@ class CapturePaymentUseCaseTest {
 
     @Test
     void failedOrderCompletionKeepsPaymentRetryable() {
-        when(paymentCompletionPort.complete(orderId, payment.getId().value())).thenReturn(Mono.error(new IllegalStateException("db")));
+        when(paymentCompletionPort.complete(PayableType.ORDER, orderId, payment.getId().value())).thenReturn(Mono.error(new IllegalStateException("db")));
 
         StepVerifier.create(useCase.execute(command()))
             .expectError(IllegalStateException.class)

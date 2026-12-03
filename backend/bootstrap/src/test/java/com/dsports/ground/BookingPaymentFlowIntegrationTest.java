@@ -294,6 +294,7 @@ class BookingPaymentFlowIntegrationTest {
         assertThat(captured.amount()).isEqualByComparingTo(price(booking));
         assertThat(bookingStatus(booking)).isEqualTo("CONFIRMED");
         assertThat(bookingPaymentId(booking)).isEqualTo(paymentId);
+        assertThat(db.sql("SELECT payable_type FROM payments WHERE id = :id").bind("id", paymentId).map((r, m) -> r.get("payable_type", String.class)).one().block()).isEqualTo("BOOKING");
         await(() -> count("SELECT COUNT(*) FROM notifications WHERE user_id = $1 AND type = 'BOOKING_CONFIRMED'", customer) == 1, "the booking-confirmed notification");
         await(() -> count("SELECT COUNT(*) FROM notifications WHERE user_id = $1 AND type = 'PAYMENT_SUCCESS'", customer) == 1, "the payment notification");
     }

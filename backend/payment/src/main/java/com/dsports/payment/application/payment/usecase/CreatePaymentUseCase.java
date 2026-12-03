@@ -104,7 +104,7 @@ public class CreatePaymentUseCase {
     /** The amount and currency charged are always those of the order (or booking) record, never the request's: the request can only echo them. */
     private Mono<Payment> authorize(CreatePaymentCommand command, OrderPaymentPort.OrderData orderData, PaymentMethod method, PaymentProvider provider) {
         var payment = Payment.create(PaymentId.generate(), PaymentReference.generate(),
-            command.orderId(), command.userId(), orderData.grandTotal(), orderData.currency());
+            command.orderId(), command.userId(), orderData.grandTotal(), orderData.currency(), orderData.payableType());
         payment.initiatePayment(method, provider);
         payment.markProcessing();
 

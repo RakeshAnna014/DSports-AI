@@ -105,7 +105,7 @@ public class CapturePaymentUseCase {
     }
 
     private Mono<Void> claim(Payment payment, CapturePaymentCommand command) {
-        return transactionRunner.inTransaction(() -> orderPaymentPort.getOrderData(payment.getOrderId(), command.userId())
+        return transactionRunner.inTransaction(() -> orderPaymentPort.getPayable(payment.getPayableType(), payment.getOrderId(), command.userId())
             .flatMap(order -> {
                 if (!order.awaitingPayment()) {
                     return Mono.error(new PaymentDomainException(PaymentErrorCode.ORDER_NOT_PAYABLE,
@@ -133,7 +133,7 @@ public class CapturePaymentUseCase {
         return transactionRunner.inTransaction(() -> {
                 payment.markSuccess(result.transactionId(), result.gatewayReference());
                 return paymentRepository.save(payment)
-                    .then(Mono.defer(() -> paymentCompletionPort.complete(payment.getOrderId(), payment.getId().value())))
+                    .then(Mono.defer(() -> paymentCompletionPort.complete(payment.getPayableType(), payment.getOrderId(), payment.getId().value())))
                     .flatMap(ok -> {
                         completed.set(ok);
                         return ok ? outboxWriter.enqueue(OutboxMessage.of(OutboxMessageTypes.NOTIFY_PAYMENT_SUCCEEDED,

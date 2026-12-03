@@ -21,6 +21,9 @@ public class PaymentEntity {
     @Column("order_id")
     private UUID orderId;
 
+    @Column("payable_type")
+    private String payableType = "ORDER";
+
     @Column("user_id")
     private UUID userId;
 
@@ -82,6 +85,8 @@ public class PaymentEntity {
     public String getTransactionId() { return transactionId; }
     public void setTransactionId(String transactionId) { this.transactionId = transactionId; }
     public String getGatewayReference() { return gatewayReference; }
+    public String getPayableType() { return payableType; }
+    public void setPayableType(String payableType) { this.payableType = payableType; }
     public void setGatewayReference(String gatewayReference) { this.gatewayReference = gatewayReference; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

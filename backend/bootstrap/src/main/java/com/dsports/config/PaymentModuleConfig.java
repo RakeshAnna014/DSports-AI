@@ -26,6 +26,7 @@ import com.dsports.payment.application.refund.ProcessRefundUseCase;
 import com.dsports.payment.application.refund.RequestRefundUseCase;
 import com.dsports.payment.application.refund.port.RefundRepository;
 import com.dsports.payment.domain.payment.exception.PaymentDomainException;
+import com.dsports.payment.domain.payment.model.PayableType;
 import com.dsports.payment.domain.payment.exception.PaymentErrorCode;
 import com.dsports.payment.infrastructure.refund.persistence.RefundR2dbcRepositoryAdapter;
 import com.dsports.payment.infrastructure.refund.persistence.SpringR2dbcRefundRepository;
@@ -65,8 +66,19 @@ public class PaymentModuleConfig {
                 return orderRepository.findById(OrderId.fromUUID(orderId)).hasElement().flatMap(isOrder -> isOrder
                     ? orders.getOrderData(orderId, userId)
                     : bookingPayments.payable(orderId, userId)
-                        .map(b -> new OrderData(b.id(), b.userId(), b.bookingNumber(), b.price(), b.currency(), b.status()))
+                        .map(b -> new OrderData(b.id(), b.userId(), b.bookingNumber(), b.price(), b.currency(), b.status(), PayableType.BOOKING))
                         .switchIfEmpty(Mono.error(new PaymentDomainException(PaymentErrorCode.ORDER_NOT_FOUND, "Order not found: " + orderId))));
+            }
+
+            /** A stored payment knows what it paid for, so the lookup goes straight to the right module and never mistakes one for the other. */
+            @Override
+            public Mono<OrderData> getPayable(PayableType type, UUID id, UUID userId) {
+                if (type == PayableType.ORDER) {
+                    return orders.getOrderData(id, userId);
+                }
+                return bookingPayments.payable(id, userId)
+                    .map(b -> new OrderData(b.id(), b.userId(), b.bookingNumber(), b.price(), b.currency(), b.status(), PayableType.BOOKING))
+                    .switchIfEmpty(Mono.error(new PaymentDomainException(PaymentErrorCode.ORDER_NOT_FOUND, "Booking not found: " + id)));
             }
 
             /** Only orders have a refunded state to mark; a booking id finds no order, so this is a no-op for bookings. */
@@ -123,6 +135,11 @@ public class PaymentModuleConfig {
             @Override
             public Mono<Void> completeOrder(UUID orderId) {
                 return orders.completeOrder(orderId);
+            }
+
+            @Override
+            public Mono<Boolean> complete(PayableType type, UUID id, UUID paymentId) {
+                return type == PayableType.ORDER ? orders.completeOrder(id).thenReturn(true) : bookingPayments.confirmPaid(id, paymentId);
             }
 
             @Override

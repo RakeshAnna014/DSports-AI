@@ -23,6 +23,7 @@ public final class Payment {
     private final UUID userId;
     private BigDecimal amount;
     private String currency;
+    private PayableType payableType = PayableType.ORDER;
     private PaymentMethod paymentMethod;
     private PaymentProvider paymentProvider;
     private String transactionId;
@@ -62,6 +63,11 @@ public final class Payment {
 
     public static Payment create(PaymentId id, PaymentReference paymentReference, UUID orderId, UUID userId,
                                   BigDecimal amount, String currency) {
+        return create(id, paymentReference, orderId, userId, amount, currency, PayableType.ORDER);
+    }
+
+    public static Payment create(PaymentId id, PaymentReference paymentReference, UUID orderId, UUID userId,
+                                  BigDecimal amount, String currency, PayableType payableType) {
         if (amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new PaymentDomainException(PaymentErrorCode.AMOUNT_MISMATCH,
                 "Payment amount must be positive");
@@ -71,6 +77,7 @@ public final class Payment {
             amount, currency, null, null, null, null,
             PaymentStatus.CREATED, null, null, BigDecimal.ZERO,
             0, now, now);
+        payment.payableType = Objects.requireNonNull(payableType);
         payment.domainEvents.add(new PaymentCreatedEvent(id, paymentReference, orderId, userId, amount, currency));
         return payment;
     }
@@ -79,10 +86,16 @@ public final class Payment {
                                         BigDecimal amount, String currency, PaymentMethod paymentMethod,
                                         PaymentProvider paymentProvider, String transactionId, String gatewayReference,
                                         PaymentStatus status, String failureReason, Instant paidAt,
-                                        BigDecimal refundedAmount, int version, Instant createdAt, Instant updatedAt) {
-        return new Payment(id, paymentReference, orderId, userId,
+                                        BigDecimal refundedAmount, int version, Instant createdAt, Instant updatedAt, PayableType payableType) {
+        var payment = new Payment(id, paymentReference, orderId, userId,
             amount, currency, paymentMethod, paymentProvider, transactionId, gatewayReference,
             status, failureReason, paidAt, refundedAmount, version, createdAt, updatedAt);
+        payment.payableType = payableType == null ? PayableType.ORDER : payableType;
+        return payment;
+    }
+
+    public PayableType getPayableType() {
+        return payableType;
     }
 
     public void initiatePayment(PaymentMethod paymentMethod, PaymentProvider paymentProvider) {
