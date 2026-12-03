@@ -58,16 +58,24 @@ public class NotificationInfrastructureConfiguration {
         return new MockPushProvider();
     }
 
+    /**
+     * One transport per channel, chosen with {@code notification.provider}: {@code mock} (the default, the original stand-ins) or {@code console} (one log line, no body, nothing sent).
+     * Any other value stops the application at start-up instead of silently dropping messages: a real e-mail or SMS vendor is a separate adapter that has not been chosen yet.
+     */
     @Bean
     public Map<NotificationChannel, NotificationProvider> notificationProviders(
             NotificationProvider mockEmailProvider,
             NotificationProvider mockSmsProvider,
-            NotificationProvider mockPushProvider) {
-        return Map.of(
-                NotificationChannel.EMAIL, mockEmailProvider,
-                NotificationChannel.SMS, mockSmsProvider,
-                NotificationChannel.PUSH, mockPushProvider
-        );
+            NotificationProvider mockPushProvider,
+            @org.springframework.beans.factory.annotation.Value("${notification.provider:mock}") String provider) {
+        return switch (provider.toLowerCase()) {
+            case "mock" -> Map.of(NotificationChannel.EMAIL, mockEmailProvider, NotificationChannel.SMS, mockSmsProvider, NotificationChannel.PUSH, mockPushProvider);
+            case "console" -> {
+                var console = new com.dsports.notification.infrastructure.provider.ConsoleNotificationProvider();
+                yield Map.of(NotificationChannel.EMAIL, console, NotificationChannel.SMS, console, NotificationChannel.PUSH, console);
+            }
+            default -> throw new IllegalStateException("notification.provider=" + provider + " is not available. Use mock or console; a real vendor adapter has not been added.");
+        };
     }
 
     @Bean
