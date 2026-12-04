@@ -41,14 +41,14 @@ public class ProductAuditR2dbcAdapter implements ProductAuditLog {
 
     @Override
     public Flux<ProductAuditEntry> forProduct(UUID productId, int limit) {
-        return db.sql("SELECT id, product_id, actor_id, action, changes, occurred_at FROM catalog_audit_log WHERE product_id = :id ORDER BY occurred_at DESC LIMIT :limit")
+        return db.sql("SELECT id, product_id, actor_id, action, changes, occurred_at FROM catalog_audit_log WHERE product_id = :id ORDER BY occurred_at DESC, seq DESC LIMIT :limit")
             .bind("id", productId).bind("limit", clamp(limit))
             .map((row, meta) -> entry(row)).all();
     }
 
     @Override
     public Flux<ProductAuditEntry> recent(int limit) {
-        return db.sql("SELECT id, product_id, actor_id, action, changes, occurred_at FROM catalog_audit_log ORDER BY occurred_at DESC LIMIT :limit")
+        return db.sql("SELECT id, product_id, actor_id, action, changes, occurred_at FROM catalog_audit_log ORDER BY occurred_at DESC, seq DESC LIMIT :limit")
             .bind("limit", clamp(limit))
             .map((row, meta) -> entry(row)).all();
     }

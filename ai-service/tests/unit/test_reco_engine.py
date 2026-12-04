@@ -10,6 +10,7 @@ from app.config.settings import Settings
 from app.errors import ApiException
 from app.reco.engine import RecoRequest, recommend_with_scenario
 from app.reco.policy import Scenario
+from tests.conftest import make_settings
 
 BAT_ID = "00000000-0000-0000-0000-0000000000a1"
 OTHER_ID = "00000000-0000-0000-0000-0000000000a2"
@@ -39,7 +40,7 @@ class FakeRuntime:
         self.catalogue = {p["product_id"]: p for p in catalogue}
         self.principal = SimpleNamespace(token="jwt") if signed_in else None
         self.profile, self.orders, self.pairs = profile, orders or [], pairs or []
-        self.services = SimpleNamespace(settings=settings or Settings())
+        self.services = SimpleNamespace(settings=settings or make_settings())
         self.ctx = SimpleNamespace(max_calls=8, calls=0)
         self.log: list[tuple[str, dict]] = []
 
@@ -126,7 +127,7 @@ async def test_an_explicit_customer_budget_wins_over_the_percentage_and_is_never
 
 
 async def test_the_percentage_is_configurable():
-    s = Settings(AI_RECO_COMPLEMENTARY_CEILING_PCT="0.05", AI_RECO_COMPLEMENTARY_FALLBACK_PCTS="")
+    s = make_settings(AI_RECO_COMPLEMENTARY_CEILING_PCT="0.05", AI_RECO_COMPLEMENTARY_FALLBACK_PCTS="")
     out = await run(FakeRuntime(cricket_catalogue(), settings=s), reference_product_id=BAT_ID, limit=6)
     assert out["budget"]["applied"]["high"] == 500 and all(i["price"] <= 500 for i in out["items"])
 
