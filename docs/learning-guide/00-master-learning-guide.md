@@ -104,3 +104,5 @@ Fundamentals first: docs 01, 02, then 20 (glossary). Core mechanics: 05, 08, 06,
 
 ## 11. Project glossary (short)
 *Source of truth*: the Java service whose data is authoritative. *Tier 0/1/2*: rules / cheap classifier / explainer model. *Typed tool*: validated function in the registry. *WRITE*: a tool that changes data, only after confirmation. *Grounding*: verifying answer claims against tool results. *Case*: a persisted support complaint. *Escalation REQUESTED vs ACCEPTED*: someone was asked vs someone took the case. *POC_SYNTHETIC*: generated data, never real. Full glossary: [20](20-glossary-and-learning-roadmap.md).
+
+**Added 2026-12-04:** [25 - Courts, cricket, tournaments, community and launch readiness](25-courts-cricket-community-and-launch.md) covers the work done after the chapters above were written (Flyway is now at V69).

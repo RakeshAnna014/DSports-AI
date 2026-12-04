@@ -85,3 +85,6 @@ Every statement about inventory data, forecasts, costs, suppliers, regions and e
 Secret/identifier scan over the same files: no private keys, API keys, JWTs, credential assignments, connection strings with passwords, e-mail addresses, cloud project identifiers or local user names. (The sample customer name "Priya" appears only inside example refusal phrases taken from the demo/evaluation scripts; it is not personal data.)
 
 Limits of the audit: it proves references are structurally valid and symbol-consistent, **not** that every sentence is true; statements were checked against the code as read (section 2). The audit script lives in the session scratchpad and was not added to the repository.
+
+## Addendum 2026-12-04
+Chapter 25 was added for courts, cricket, tournaments, community and launch readiness. Chapters 01 to 24 were NOT re-audited and still describe the repository as of 2026-10-13 (for example Flyway V1-V52 in chapter 00 and 12). Where they disagree with `docs/DATABASE.md`, `docs/SETUP-AND-DEMO.md` or the ADRs, those are newer.
