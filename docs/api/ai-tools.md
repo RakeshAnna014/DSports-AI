@@ -1,10 +1,11 @@
-# AI tool registry (65 tools)
+# AI tool registry (72 tools)
 
 Generated from `app/tools/build.py` by `tools/docs/tool_matrix_md.py`. The same registry is used by the in-process agent, the REST routes and the MCP server, so these gates apply to all three. `WRITE` tools never run without a single-use confirmation token bound to the caller, the tool and the arguments. The role set shown is the one accepted by the registry (the `ROLE_` prefix variants are folded together).
 
 | Tool | Kind | Authentication | Roles allowed |
 |---|---|---|---|
 | `add_case_message` | WRITE | required | any signed-in user (own data only) |
+| `book_court` | WRITE | required | any signed-in user (own data only) |
 | `calculate_landed_cost` | READ | required | ADMIN, CATEGORY_MANAGER, PROCUREMENT_BUYER |
 | `check_return_eligibility` | READ | required | any signed-in user (own data only) |
 | `compare_supplier_offers` | READ | required | ADMIN, CATEGORY_MANAGER, PROCUREMENT_BUYER |
@@ -19,6 +20,7 @@ Generated from `app/tools/build.py` by `tools/docs/tool_matrix_md.py`. The same 
 | `get_cart` | READ | required | any signed-in user (own data only) |
 | `get_clearance_candidates` | READ | required | ADMIN |
 | `get_co_purchases` | READ | required | any signed-in user (own data only) |
+| `get_court_slots` | READ | none | anyone (public data) |
 | `get_customer_profile` | READ | required | any signed-in user (own data only) |
 | `get_customer_support_cases` | READ | required | any signed-in user (own data only) |
 | `get_data_readiness` | READ | required | ADMIN, CATEGORY_MANAGER, REGIONAL_MANAGER, SALES_PLANNER, STORE_MANAGER, SUPER_ADMIN |
@@ -27,6 +29,7 @@ Generated from `app/tools/build.py` by `tools/docs/tool_matrix_md.py`. The same 
 | `get_events` | READ | required | ADMIN |
 | `get_forecast_accuracy` | READ | required | ADMIN, CATEGORY_MANAGER, REGIONAL_MANAGER, SALES_PLANNER, STORE_MANAGER, SUPER_ADMIN |
 | `get_forecast_quality` | READ | required | ADMIN |
+| `get_head_to_head` | READ | required | any signed-in user (own data only) |
 | `get_inventory` | READ | required | ADMIN |
 | `get_inventory_by_region` | READ | required | ADMIN |
 | `get_inventory_history` | READ | required | ADMIN |
@@ -34,6 +37,7 @@ Generated from `app/tools/build.py` by `tools/docs/tool_matrix_md.py`. The same 
 | `get_inventory_policy` | READ | required | ADMIN |
 | `get_inventory_recommendations` | READ | required | ADMIN, CATEGORY_MANAGER, REGIONAL_MANAGER, SALES_PLANNER, STORE_MANAGER, SUPER_ADMIN |
 | `get_inventory_snapshot` | READ | required | ADMIN |
+| `get_match_summary` | READ | none | anyone (public data) |
 | `get_opportunity_evidence` | READ | required | ADMIN, CATEGORY_MANAGER, PROCUREMENT_BUYER |
 | `get_opportunity_score` | READ | required | ADMIN, CATEGORY_MANAGER, PROCUREMENT_BUYER |
 | `get_order` | READ | required | any signed-in user (own data only) |
@@ -43,6 +47,7 @@ Generated from `app/tools/build.py` by `tools/docs/tool_matrix_md.py`. The same 
 | `get_plan_vs_actual` | READ | required | ADMIN, CATEGORY_MANAGER, REGIONAL_MANAGER, SALES_PLANNER, STORE_MANAGER, SUPER_ADMIN |
 | `get_planning_analysis` | READ | required | ADMIN, CATEGORY_MANAGER, REGIONAL_MANAGER, SALES_PLANNER, STORE_MANAGER, SUPER_ADMIN |
 | `get_planning_overview` | READ | required | ADMIN, CATEGORY_MANAGER, REGIONAL_MANAGER, SALES_PLANNER, STORE_MANAGER, SUPER_ADMIN |
+| `get_player_stats` | READ | none | anyone (public data) |
 | `get_product` | READ | none | anyone (public data) |
 | `get_product_knowledge` | READ | none | anyone (public data) |
 | `get_product_reviews` | READ | none | anyone (public data) |
@@ -58,6 +63,7 @@ Generated from `app/tools/build.py` by `tools/docs/tool_matrix_md.py`. The same 
 | `get_stock_risk` | READ | required | ADMIN |
 | `get_store_hierarchy` | READ | required | ADMIN, CATEGORY_MANAGER, REGIONAL_MANAGER, SALES_PLANNER, STORE_MANAGER, SUPER_ADMIN |
 | `get_support_case` | READ | required | any signed-in user (own data only) |
+| `get_team_insights` | READ | required | any signed-in user (own data only) |
 | `get_unmet_demand` | READ | required | ADMIN, CATEGORY_MANAGER, PROCUREMENT_BUYER |
 | `get_weekly_forecast` | READ | required | ADMIN, CATEGORY_MANAGER, REGIONAL_MANAGER, SALES_PLANNER, STORE_MANAGER, SUPER_ADMIN |
 | `reopen_support_case` | WRITE | required | any signed-in user (own data only) |
@@ -67,5 +73,6 @@ Generated from `app/tools/build.py` by `tools/docs/tool_matrix_md.py`. The same 
 | `search_product_opportunities` | READ | required | ADMIN, CATEGORY_MANAGER, PROCUREMENT_BUYER |
 | `search_products` | READ | none | anyone (public data) |
 | `search_support_policy` | READ | none | anyone (public data) |
+| `search_venues` | READ | none | anyone (public data) |
 | `simulate_planning_scenario` | READ | required | ADMIN, CATEGORY_MANAGER, REGIONAL_MANAGER, SALES_PLANNER, STORE_MANAGER, SUPER_ADMIN |
 | `track_order` | READ | required | any signed-in user (own data only) |

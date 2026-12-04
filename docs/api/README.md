@@ -2,9 +2,9 @@
 
 | Document | Service | Source |
 |---|---|---|
-| [java-backend.md](java-backend.md) | Java commerce backend, port 8080, 159 operations | generated from the running backend's `/api-docs` |
-| [ai-service.md](ai-service.md) | Python AI service, port 8090, 135 operations | generated from the app factory's OpenAPI document |
-| [ai-tools.md](ai-tools.md) | AI tool registry, 65 tools (also exposed over MCP) | generated from `app/tools/build.py` |
+| [java-backend.md](java-backend.md) | Java commerce backend, port 8080, 292 operations | generated from the running backend's `/api-docs` |
+| [ai-service.md](ai-service.md) | Python AI service, port 8090, 136 operations | generated from the app factory's OpenAPI document |
+| [ai-tools.md](ai-tools.md) | AI tool registry, 72 tools (also exposed over MCP) | generated from `app/tools/build.py` |
 
 Regenerate (with the services built and, for Java, running):
 
@@ -17,6 +17,8 @@ cd ai-service && uv run python ../tools/docs/tool_matrix_md.py > ../docs/api/ai-
 ```
 
 Interactive documentation exists only outside production: Java `/swagger-ui.html` and `/api-docs`, AI `/docs`. The generated tables list method, path, summary, whether the OpenAPI document declares a bearer requirement, and response codes. **The OpenAPI documents do not describe role rules**; those are in [../services/java-backend.md](../services/java-backend.md) §7, [ai-tools.md](ai-tools.md) and the observed [authorization matrix](../security/AUTHORIZATION-MATRIX.md). Request and response schemas are in the live OpenAPI JSON (`components.schemas`); they are not copied here to avoid drift.
+
+Notes on the generated Java document (2026-12-04): it was generated from a backend running the default `local` configuration, so `POST /api/v1/payments/razorpay/webhook` (present only when `PAYMENT_GATEWAY=razorpay`; it needs a valid `X-Razorpay-Signature` header and is public by URL rule) is not listed. `/.well-known/jwks.json` is public although the `Auth` column says bearer: the column reports only what OpenAPI declares.
 
 ## Conventions
 * JSON everywhere. Authenticated calls send `Authorization: Bearer <access token>`; the same token works for both services. Send `X-Correlation-Id` to correlate logs (it is created if absent and returned in the response).

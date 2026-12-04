@@ -1,8 +1,8 @@
 # AI service REST API (Python / FastAPI, port 8090)
 
-Exported offline with the app factory (no database or model needed). Interactive docs at `/docs` exist only outside production.
+Generated from the app factory's OpenAPI document on 2026-12-04.
 
-Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.py` - 135 operations. Role rules are enforced in code (see the authorization matrix); the `Auth` column shows only whether the OpenAPI document declares a bearer requirement.
+Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.py` - 136 operations. Role rules are enforced in code (see the authorization matrix); the `Auth` column shows only whether the OpenAPI document declares a bearer requirement.
 
 ## assistant
 
@@ -178,4 +178,10 @@ Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.p
 | POST | `/v1/support/staff/cases/{ref}/actions/{action_id}` | Record | bearer | 200,422 |
 | POST | `/v1/support/staff/cases/{ref}/assist` | Assist | bearer | 200,422 |
 | GET | `/v1/support/staff/insights` | Insights | bearer | 200,422 |
+
+## topic-guardrails
+
+| Method | Path | Summary | Auth | Responses |
+|---|---|---|---|---|
+| GET | `/v1/topic/refusals` | Messages the assistant refused (ADMIN) | bearer | 200,422 |
 

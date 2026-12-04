@@ -1,8 +1,8 @@
 # Java commerce backend REST API (Spring WebFlux, port 8080)
 
-Exported from the running backend's /api-docs (springdoc), which is disabled in the prod profile.
+Generated from the running backend's /api-docs on 2026-12-04 (local profile).
 
-Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.py` - 224 operations. Role rules are enforced in code (see the authorization matrix); the `Auth` column shows only whether the OpenAPI document declares a bearer requirement.
+Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.py` - 292 operations. Role rules are enforced in code (see the authorization matrix); the `Auth` column shows only whether the OpenAPI document declares a bearer requirement.
 
 ## Actuator
 
@@ -44,9 +44,11 @@ Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.p
 | GET | `/api/admin/catalog/products/{id}` | Get product by ID | bearer | 200,404 |
 | PUT | `/api/admin/catalog/products/{id}` | Update product | bearer | 200,400,404 |
 | PATCH | `/api/admin/catalog/products/{id}/archive` | Archive product | bearer | 200,404 |
+| GET | `/api/admin/catalog/products/{id}/history` | Product change history | bearer | 200 |
 | POST | `/api/admin/catalog/products/{id}/images` | Add product image | bearer | 201,400,404 |
 | DELETE | `/api/admin/catalog/products/{id}/images/{imageId}` | Remove product image | bearer | 200,404 |
 | PUT | `/api/admin/catalog/products/{id}/images/{imageId}/primary` | Set primary image | bearer | 200,404 |
+| PATCH | `/api/admin/catalog/products/{id}/publish` | Publish product | bearer | 200,404,409 |
 | GET | `/api/admin/catalog/sports` | List all sports | bearer | 200 |
 | POST | `/api/admin/catalog/sports` | Create sport | bearer | 201,400,409 |
 | GET | `/api/admin/catalog/sports/{id}` | Get sport by ID | bearer | 200,404 |
@@ -121,7 +123,17 @@ Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.p
 | GET | `/api/catalog/categories` | List categories | bearer | 200 |
 | GET | `/api/catalog/products` | Search products | bearer | 200 |
 | GET | `/api/catalog/products/{id}` | Get product | bearer | 200,404 |
+| GET | `/api/catalog/products/{id}/variants` | Sizes, weights or colours of this product | bearer | 200 |
 | GET | `/api/catalog/sports` | List sports | bearer | 200 |
+
+## Catalog manager administration
+
+| Method | Path | Summary | Auth | Responses |
+|---|---|---|---|---|
+| GET | `/api/v1/admin/catalog-managers` | List catalog managers | bearer | 200 |
+| POST | `/api/v1/admin/catalog-managers` | Make a registered user a catalog manager | bearer | 200,201,403,404 |
+| GET | `/api/v1/admin/catalog-managers/audit` | Audit log of catalog-manager changes | bearer | 200 |
+| DELETE | `/api/v1/admin/catalog-managers/{userId}` | Remove the catalog-manager role | bearer | 204,404 |
 
 ## Checkout
 
@@ -142,6 +154,39 @@ Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.p
 | DELETE | `/api/v1/checkout/{checkoutId}/promotion` | Remove the applied promotion | bearer | 200 |
 | POST | `/api/v1/checkout/{checkoutId}/promotion` | Apply a promotion code | bearer | 200,400,404,409 |
 | GET | `/api/v1/checkout/{checkoutId}/promotions` | Offers for this checkout | bearer | 200,401,403,404 |
+
+## Cricket career statistics
+
+| Method | Path | Summary | Auth | Responses |
+|---|---|---|---|---|
+| POST | `/api/v1/admin/cricket/stats/rebuild` | Rebuild every career row from the match logs (ADMIN) | bearer | 200 |
+| GET | `/api/v1/players/{playerId}/stats` | A player's career statistics (no sign-in) | bearer | 200,304,404 |
+
+## Cricket community
+
+| Method | Path | Summary | Auth | Responses |
+|---|---|---|---|---|
+| POST | `/api/v1/admin/community/posts/{postId}/hide` | Hide a post | bearer | 200 |
+| POST | `/api/v1/admin/community/posts/{postId}/unhide` | Restore a hidden post | bearer | 200 |
+| GET | `/api/v1/admin/community/reports` | Reported posts with their reports | bearer | 200 |
+| GET | `/api/v1/community/feed` | Results and posts from the teams and players I follow | bearer | 200 |
+| GET | `/api/v1/community/follows` | Who I follow | bearer | 200 |
+| POST | `/api/v1/community/follows` | Follow a team or a player | bearer | 204 |
+| DELETE | `/api/v1/community/follows/{type}/{targetId}` | Stop following | bearer | 204 |
+| GET | `/api/v1/community/posts` | Open "Looking for" posts | bearer | 200 |
+| POST | `/api/v1/community/posts` | Post what you are looking for | bearer | 201 |
+| GET | `/api/v1/community/posts/mine` | My posts with the responses to them | bearer | 200 |
+| DELETE | `/api/v1/community/posts/{postId}` | Close my post | bearer | 200 |
+| POST | `/api/v1/community/posts/{postId}/report` | Report a post | bearer | 204 |
+| POST | `/api/v1/community/posts/{postId}/respond` | Say you are interested | bearer | 204 |
+
+## Cricket insights
+
+| Method | Path | Summary | Auth | Responses |
+|---|---|---|---|---|
+| GET | `/api/v1/public/players` | Find players with a public statistics page (no sign-in) | bearer | 200 |
+| GET | `/api/v1/teams/{teamId}/head-to-head/{otherTeamId}` | Two teams against each other | bearer | 200 |
+| GET | `/api/v1/teams/{teamId}/insights` | A team's record | bearer | 200 |
 
 ## Cricket matches
 
@@ -168,6 +213,7 @@ Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.p
 | POST | `/api/v1/players/claims/{claimId}/approve` | Approve a claim | bearer | 200 |
 | POST | `/api/v1/players/claims/{claimId}/reject` | Reject a claim | bearer | 200 |
 | POST | `/api/v1/players/me` | Create my own player profile | bearer | 200 |
+| PUT | `/api/v1/players/me/public-profile` | Show or hide my public statistics page | bearer | 200 |
 | GET | `/api/v1/players/{playerId}` | Get a player | bearer | 200 |
 | PUT | `/api/v1/players/{playerId}` | Edit a player | bearer | 200 |
 | POST | `/api/v1/players/{playerId}/claims` | Ask to claim a guest profile | bearer | 201,404,409 |
@@ -178,7 +224,18 @@ Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.p
 |---|---|---|---|---|
 | GET | `/api/v1/matches/{matchId}/analytics` | A started match's charts and commentary (no sign-in) | bearer | 200,304,404 |
 | GET | `/api/v1/matches/{matchId}/scorecard` | A started match's scorecard (no sign-in) | bearer | 200,304,404 |
+| GET | `/api/v1/matches/{matchId}/summary-facts` | The facts of a started match (no sign-in) | bearer | 200 |
 | GET | `/api/v1/public/matches/live` | Matches being played (no sign-in) | bearer | 200,400 |
+
+## Cricket scorer invites
+
+| Method | Path | Summary | Auth | Responses |
+|---|---|---|---|---|
+| GET | `/api/v1/matches/{matchId}/scorer-invites` | Invite links of a match | bearer | 200 |
+| POST | `/api/v1/matches/{matchId}/scorer-invites` | Make a scorer invite link | bearer | 201 |
+| GET | `/api/v1/matches/{matchId}/scorer-invites/audit` | Who made, used, revoked or was refused an invite link | bearer | 200 |
+| DELETE | `/api/v1/matches/{matchId}/scorer-invites/{inviteId}` | Revoke an invite link that has not been used | bearer | 200 |
+| POST | `/api/v1/scorer-invites/redeem` | Use an invite link | bearer | 200 |
 
 ## Cricket scoring
 
@@ -187,6 +244,7 @@ Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.p
 | GET | `/api/v1/matches/{matchId}/scoring` | The match as the scorer needs it | bearer | 200,403,404 |
 | POST | `/api/v1/matches/{matchId}/scoring/commands` | Score one command | bearer | 200,409,422 |
 | GET | `/api/v1/matches/{matchId}/scoring/engine-state` | Everything a phone needs to score offline | bearer | 200,403,404 |
+| POST | `/api/v1/matches/{matchId}/scoring/shots` | Record where a scoring ball went (optional) | bearer | 204,409,422 |
 | POST | `/api/v1/matches/{matchId}/scoring/undo` | Undo | bearer | 200 |
 
 ## Cricket scoring (admin)
@@ -207,6 +265,26 @@ Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.p
 | PUT | `/api/v1/teams/{teamId}/captain` | Choose the captain | bearer | 200 |
 | POST | `/api/v1/teams/{teamId}/members` | Add a player to a team | bearer | 201,404,409 |
 | DELETE | `/api/v1/teams/{teamId}/members/{playerId}` | Remove a player from a team | bearer | 200 |
+
+## Cricket tournaments
+
+| Method | Path | Summary | Auth | Responses |
+|---|---|---|---|---|
+| GET | `/api/v1/tournaments` | Tournaments | bearer | 200 |
+| POST | `/api/v1/tournaments` | Create a tournament | bearer | 201 |
+| GET | `/api/v1/tournaments/mine` | Tournaments I organise | bearer | 200 |
+| GET | `/api/v1/tournaments/{id}` | A tournament with its teams | bearer | 200,404 |
+| PUT | `/api/v1/tournaments/{id}` | Change a tournament's name, city or dates | bearer | 200 |
+| GET | `/api/v1/tournaments/{id}/awards` | Player of the match and player of the tournament | bearer | 200 |
+| POST | `/api/v1/tournaments/{id}/complete` | Finish a league | bearer | 200 |
+| GET | `/api/v1/tournaments/{id}/fixtures` | Fixtures with their state and result | bearer | 200 |
+| POST | `/api/v1/tournaments/{id}/fixtures` | Make the fixtures | bearer | 200 |
+| POST | `/api/v1/tournaments/{id}/fixtures/{fixtureId}/decision` | Decide a knockout match that has no winner | bearer | 200 |
+| GET | `/api/v1/tournaments/{id}/leaderboards` | Most runs, wickets and sixes; best strike rate and economy | bearer | 200 |
+| POST | `/api/v1/tournaments/{id}/rounds/next` | Make the next knockout round | bearer | 200 |
+| GET | `/api/v1/tournaments/{id}/table` | Points table with net run rate | bearer | 200 |
+| POST | `/api/v1/tournaments/{id}/teams` | Add a team | bearer | 200 |
+| DELETE | `/api/v1/tournaments/{id}/teams/{teamId}` | Remove a team | bearer | 200 |
 
 ## Customer Profile
 
@@ -287,6 +365,45 @@ Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.p
 | GET | `/api/catalog/product-attributes` | Structured facts of every product, keyed by product id (one request for filters and listings) | bearer | 200 |
 | GET | `/api/catalog/products/{id}/attributes` | Structured facts of a product (skill level, material, surface, ...) | bearer | 200 |
 
+## Product bulk add
+
+| Method | Path | Summary | Auth | Responses |
+|---|---|---|---|---|
+| POST | `/api/admin/catalog/products/bulk` | Check a CSV file, or add its products as drafts | bearer | 200 |
+| GET | `/api/admin/catalog/products/bulk/template` | The CSV template | bearer | 200 |
+
+## Product photos
+
+| Method | Path | Summary | Auth | Responses |
+|---|---|---|---|---|
+| GET | `/api/admin/catalog/products/{productId}/media` | Photos of a product | bearer | 200 |
+| POST | `/api/admin/catalog/products/{productId}/media` | Upload a photo | bearer | 201 |
+| PUT | `/api/admin/catalog/products/{productId}/media/order` | Set the order of the photos | bearer | 200 |
+| DELETE | `/api/admin/catalog/products/{productId}/media/{mediaId}` | Remove a photo | bearer | 204 |
+| PATCH | `/api/admin/catalog/products/{productId}/media/{mediaId}` | Change a photo's description or make it the main photo | bearer | 200 |
+
+## Product pictures
+
+| Method | Path | Summary | Auth | Responses |
+|---|---|---|---|---|
+| GET | `/api/media/{id}` | A product picture (full size) | bearer | 200 |
+| GET | `/api/media/{id}/{size}` | A product picture in one size | bearer | 200 |
+
+## Product wizard
+
+| Method | Path | Summary | Auth | Responses |
+|---|---|---|---|---|
+| POST | `/api/admin/catalog/products/draft` | Create a draft product with its price and starting stock | bearer | 201 |
+| GET | `/api/admin/catalog/products/overview` | Product list for staff | bearer | 200 |
+| GET | `/api/admin/catalog/products/sku-suggestion` | Suggest an unused SKU from the product name and variant | bearer | 200 |
+| POST | `/api/admin/catalog/products/{id}/duplicate` | Copy a product as a new draft | bearer | 201 |
+| GET | `/api/admin/catalog/products/{id}/price` | The live price and MRP of a product | bearer | 200 |
+| PUT | `/api/admin/catalog/products/{id}/price` | Change the price and MRP of a product | bearer | 200 |
+| GET | `/api/admin/catalog/products/{id}/tags` | Search tags of a product | bearer | 200 |
+| PUT | `/api/admin/catalog/products/{id}/tags` | Replace the search tags of a product | bearer | 200 |
+| GET | `/api/admin/catalog/products/{id}/variants` | All variants of this product's family | bearer | 200 |
+| POST | `/api/admin/catalog/products/{id}/variants` | Add another size, weight or colour of a product | bearer | 201 |
+
 ## Returns
 
 | Method | Path | Summary | Auth | Responses |
@@ -308,6 +425,12 @@ Generated from the service's own OpenAPI document by `tools/docs/openapi_to_md.p
 | GET | `/api/v1/reviews/{id}` | Get review by ID | bearer | 200,401,404 |
 | PUT | `/api/v1/reviews/{id}` | Update a review | bearer | 200,401,403,404 |
 | POST | `/api/v1/reviews/{id}/helpful` | Mark review as helpful | bearer | 200,401,404,409 |
+
+## Security
+
+| Method | Path | Summary | Auth | Responses |
+|---|---|---|---|---|
+| GET | `/.well-known/jwks.json` | Public keys for verifying access tokens | bearer | 200 |
 
 ## Shipments
 
