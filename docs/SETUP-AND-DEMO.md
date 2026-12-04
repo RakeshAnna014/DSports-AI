@@ -34,6 +34,9 @@ Never commit secrets: `ai-service/.env` is git-ignored. Copy `ai-service/.env.ex
 | `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLOUD_PROJECT` | Vertex AI access (live AI only) |
 | `DB_NAME`, `DB_PASSWORD` (backend) | defaults in `application-local.yml` are local-development defaults only; `application-prod.yml` has none |
 | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_AUTH_PER_MINUTE` (default 20), `RATE_LIMIT_TICKETS_PER_MINUTE` (default 10) | Java rate limiter (in-memory, per instance; see [SECURITY.md](SECURITY.md)). The `local` profile raises both limits to 100000 so test harnesses are not blocked; set them low to demonstrate a 429 |
+| `PAYMENT_GATEWAY` (`mock` default, `razorpay`), `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Razorpay is for staging and production only; the demo uses the mock. In razorpay mode a missing key stops start-up. See [runbook/launch-readiness.md](runbook/launch-readiness.md) |
+| `JWT_ALGORITHM` (`HS256` default, `RS256`), `JWT_PRIVATE_KEY_PEM`, and for the AI service `JWT_JWKS_URL` | RS256 is optional locally. With `JWT_JWKS_URL` set the AI service needs no `JWT_SECRET` |
+| `RATE_LIMIT_STORE` (`memory` default, `postgres`), `NOTIFICATION_PROVIDER` (`mock`, `console`) | shared limits across replicas; notification delivery vendor does not exist yet |
 | `AI_RECO_*` | recommendation budget rules (see [management-feedback](management-feedback/README.md)); `ENG_BACKEND_LOG`, `ENG_AI_LOG` for Engineering AI log paths |
 
 Full AI variable table: [ai/12-local-development.md](ai/12-local-development.md).
@@ -50,7 +53,7 @@ cd frontend && pnpm install && pnpm exec vite     # or: pnpm dev
 Build the jar first with `cd backend && mvn -B -o clean install -DskipTests` (stop the backend before rebuilding: Windows locks the running jar).
 On Windows run the `.sh` scripts with Git Bash (`& 'C:\Program Files\Git\bin\bash.exe' e2e/ai/start-ai.sh`). Stop: `bash e2e/ai/free-port.sh 8080` (8090, 3000): it only stops processes whose command line belongs to this project and refuses to touch another project's process.
 
-**Migrations**: Flyway is forward-only and runs at backend start (current head V56, confirmed against `flyway_schema_history`). Never drop `dsports`; for destructive experiments use a throwaway database (the consolidated validation creates `dsports_e2e_val`).
+**Migrations**: Flyway is forward-only and runs at backend start (current head V69: V67 community, V68 payments.payable_type, V69 rate-limit counters; check with `flyway_schema_history`). Never drop `dsports`; for destructive experiments use a throwaway database (the consolidated validation creates `dsports_e2e_val`).
 
 ## 5. Seed data
 
@@ -118,6 +121,10 @@ URLs are the local defaults above. Customers register at `/register`; roles are 
    10. **Owner removal:** as the administrator remove the owner's role (Ground owners → *Remove role*). The venue disappears from the customer's search and its page says it takes no new bookings; an existing booking is still valid. Open **Admin → Venues**: the venue is flagged "owner removed"; *Reassign* it to a second owner (grant that role first) and it is bookable again. The removed owner's current sign-in keeps the role for up to 15 minutes (ADR-018).
    11. **Admin → Sports**: add a sport and leave *Bookable* on: it appears in the booking list but not in the shop until it has products.
    12. The same journey runs in a real browser with `node e2e/venues-ui.mjs [shotDir]` (backend on 8080, Vite on 3000); it removes what it created.
+
+7c. **Tournaments** (organiser, volunteer scorer, visitor). Real browser: `cd e2e && node tournament-ui.mjs ../scratch_shots` (backend 8080, Vite 3000; removes what it creates). By hand: sign in as an organiser, create a league with two of your own teams and a third team by its code, make the fixtures, create a scorer invite link for a fixture (the secret is shown once, after `#`), open it in a second account to become that match's scorer and score it; a visitor who is not signed in then sees the points table with net run rate, the scorecard, leaders and awards. A used or revoked link says only that it is no longer valid.
+
+7d. **Community** (poster, responder, three reporters, administrator). Real browser: `cd e2e && node community-ui.mjs ../scratch_shots`. By hand: **Community** in the menu → *Post*: a note containing a phone number, e-mail or link is refused with the server's sentence; a signed-out visitor reads posts but is asked to sign in to respond; one response per person, seen only by the poster under *My posts*; three different reporters hide a post for everyone; **Admin → Community** lists it, restores it, and the poster closes it. No messaging exists.
 
 7b. **Scoring a match on a real phone** (about 15 minutes; proves the scorer screen over a local network, a wicket, an undo and a ball sent from airplane mode). Needs the stack running (section 4) and a phone on the same Wi-Fi as the computer.
 

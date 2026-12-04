@@ -9,9 +9,9 @@ One PostgreSQL server (`pgvector/pgvector:pg16-trixie`, container `dsports-postg
 | `dsports_ai_test`, `dsports_ai_src_test`, `dsports_ai_pln_test` | Python integration tests | created by hand or by `validate-all.sh` | **throwaway**: tests drop and recreate their tables. Never point a `*_TEST_DATABASE_URL` at `dsports_ai` |
 | `dsports_e2e_val` | consolidated validation | `validate-all.sh` | disposable copy used for destructive checks |
 
-## 1. Java database `dsports` (Flyway, forward-only, V1 to V56)
+## 1. Java database `dsports` (Flyway, forward-only, V1 to V69)
 
-Migrations live in each module's `src/main/resources/db/migration` (one shared version sequence; `bootstrap` holds V33 and V43). Flyway runs when the backend starts; there is no down-migration. Never drop `dsports`; use a throwaway database for destructive experiments.
+Migrations live in each module's `src/main/resources/db/migration` (one shared version sequence; `bootstrap` holds V33, V43 and V69). Flyway runs when the backend starts; there is no down-migration. Never drop `dsports`; use a throwaway database for destructive experiments.
 
 | Module | Tables (migration) | Notes |
 |---|---|---|
@@ -36,6 +36,11 @@ Migrations live in each module's `src/main/resources/db/migration` (one shared v
 | identity (roles) | `role_audit_log` (V52) | append-only: who gave or removed a role, for whom and when, in the same transaction as the change; no foreign keys on purpose |
 | support | `support_cases`, `support_case_messages`, `support_case_events` (V44, V45) | |
 | ground | `venues`, `courts` (V51), `ground_blackouts`, `ground_bookings` and sequence `ground_booking_seq` (V48, reshaped by V51); the V48 `grounds` table is kept, unused | a venue has opening hours as `TIME` + a time zone; a court has `sport_ids UUID[]` (catalogue sports, no foreign key across modules, GIN index), its own slot length and prices; bookings and blackouts are UTC instants and carry `venue_id`, `court_id` and (bookings) `sport_id`; money is `NUMERIC(12,2)`; the `no_overlap_court` exclusion constraint (needs `btree_gist`) makes double booking of a court impossible whatever the sport; unique `(user_id, idempotency_key)` and unique court name per venue (any case); V51 turns each existing ground into a venue with one court (same ids); a booking is paid through `payments` with the booking id in `order_id` (ADR-017, ADR-018) |
+| cricket (profile) | `players.public_profile` (V60, default true) | a player can hide their public statistics page |
+| cricket (tournaments) | `tournaments`, `tournament_teams`, `tournament_fixtures` (V65) | a fixture points at a normal `matches` row; standings, leaders and awards are computed from scored matches, never stored; plain CREATE TABLE, so the append-only triggers on `ball_events` are untouched (ADR-023) |
+| cricket (scorer invites) | `scorer_invites`, `scorer_invite_audit` (V66) | only a hash of the secret is stored; single use; expiry and revocation; every step audited (ADR-023) |
+| community | `community_posts`, `community_responses`, `community_reports`, `follows` (V67) | posts expire; one response and one report per person per post; a response is readable only by the post's author; follows target a public team or a public player (ADR-025) |
+| catalog (staff product tools) | `catalog_audit_log` (V61); `product_variants`, `product_tags` (V63); `product_media` (V64); prices widened to `NUMERIC(12,2)` (V62) | every staff change is audited in the same transaction; media bytes are in object storage, rows hold keys, sizes and alt text (ADR-021) |
 | bootstrap (rate limits) | `rate_limit_counters` (V69) | one row per limiter key (`key`, `window_start`, `hits`), written by one atomic upsert when `RATE_LIMIT_STORE=postgres`; idle rows are deleted by `RetentionJob` after a day |
 | bootstrap | `outbox_events` (V33) | transactional outbox: `status` PENDING / PROCESSING / DONE / FAILED, `attempts`, `last_error`, unique `(event_type, aggregate_id)`, partial index on due rows |
 
